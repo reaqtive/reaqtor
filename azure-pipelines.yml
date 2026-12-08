@@ -168,7 +168,7 @@ stages:
 
           # The sign tool ships as a .NET tool targetting .NET 8 and .NET 10,
           # and this deployment job does not check out the repo, so
-          global.json's .NET SDK pin does not apply here.
+          # global.json's .NET SDK pin does not apply here.
           - task: UseDotNet@2
             displayName: Use .NET 11.0.x SDK
             inputs:
