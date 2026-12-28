@@ -114,4 +114,25 @@ public class SimpleSubjectTests
             Assert.ThrowsExactly<ObjectDisposedException>(() => s.Subscribe());
         }
     }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(10)]
+    public void SimpleSubject_OnNext_DoesNotAllocate(int observers)
+    {
+        var s = new SimpleSubject<int>();
+
+        var received = 0;
+
+        for (var i = 0; i < observers; i++)
+        {
+            s.Subscribe(x => received += x);
+        }
+
+        s.OnNext(1);
+
+        Assert.AreEqual(observers, received);
+
+        AssertEx.DoesNotAllocate(() => s.OnNext(1));
+    }
 }
