@@ -1,0 +1,58 @@
+# The steps to run benchmarks and publish their logs and results. Used by the pull-request check in
+# azure-pipelines.yml and by azure-pipelines-benchmarks.yml. The logic is in eng/Run-Benchmarks.ps1, so it
+# is the same for a local run.
+parameters:
+- name: artifact
+  type: string
+- name: dry
+  type: boolean
+  default: false
+- name: project
+  type: string
+  default: '*'
+- name: filter
+  type: string
+  default: '*'
+- name: runtimes
+  type: string
+  default: ''
+
+steps:
+# Nerdbank.GitVersioning needs the whole history, and new pipelines fetch one commit by default.
+- checkout: self
+  fetchDepth: 0
+
+- task: UseDotNet@2
+  displayName: Use .NET SDK from global.json
+  inputs:
+    useGlobalJson: true
+    performMultiLevelLookup: true
+
+# The projects target net10.0, so running them needs the .NET 10 runtime alongside the SDK.
+- task: UseDotNet@2
+  displayName: Use .NET 10 runtime (benchmark target framework)
+  inputs:
+    packageType: runtime
+    version: 10.0.x
+    performMultiLevelLookup: true
+
+# The values come through environment variables, so that PowerShell does not run text from a parameter.
+- pwsh: >-
+    ./eng/Run-Benchmarks.ps1
+    -Dry:($env:BENCHMARK_DRY -eq 'true')
+    -Project $env:BENCHMARK_PROJECT
+    -Filter ("$env:BENCHMARK_FILTER" -split ' ' -ne '')
+    -Runtimes ("$env:BENCHMARK_RUNTIMES" -split ' ' -ne '')
+    -Output '$(Build.ArtifactStagingDirectory)/Benchmarks'
+  displayName: Run benchmarks
+  env:
+    BENCHMARK_DRY: ${{ parameters.dry }}
+    BENCHMARK_PROJECT: ${{ parameters.project }}
+    BENCHMARK_FILTER: ${{ parameters.filter }}
+    BENCHMARK_RUNTIMES: ${{ parameters.runtimes }}
+
+# An artifact cannot be replaced, so the name has the attempt number, or a retry of the job would fail here.
+- publish: $(Build.ArtifactStagingDirectory)/Benchmarks
+  artifact: ${{ parameters.artifact }}_$(System.JobAttempt)
+  displayName: Publish logs and results
+  condition: always()

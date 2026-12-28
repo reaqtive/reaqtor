@@ -104,6 +104,35 @@ stages:
       displayName: Publish Build Logs
       condition: always()
 
+# Runs every benchmark once, to prove that it still works. There is no check on the times, because hosted
+# agents are too noisy for that: azure-pipelines-benchmarks.yml publishes full results.
+#
+# This is a separate stage so that it runs beside the build, and so that code signing does not depend on it.
+- stage: Benchmarks
+  displayName: Check benchmarks
+  dependsOn: []
+  jobs:
+  - job: Benchmarks
+    displayName: Run every benchmark once
+    timeoutInMinutes: 120
+    strategy:
+      # Each variable becomes an environment variable, and MSBuild reads OS, so do not use that name.
+      matrix:
+        Windows:
+          benchmarkOs: Windows
+          vmImage: windows-latest
+        Linux:
+          benchmarkOs: Linux
+          vmImage: ubuntu-latest
+    pool:
+      vmImage: $(vmImage)
+
+    steps:
+    - template: azure-pipelines-benchmark-steps.yml
+      parameters:
+        dry: true
+        artifact: Benchmarks_$(benchmarkOs)
+
 - stage: ProcessCodeCoverage
   dependsOn: Build
   condition: succeededOrFailed()
