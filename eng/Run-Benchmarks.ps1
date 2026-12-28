@@ -32,7 +32,9 @@
 
 .PARAMETER Output
     The folder for the logs and results, which has a subfolder for each project.
-    The default is BenchmarkDotNet.Artifacts in the root of the repository.
+    The default is a new folder for each run in BenchmarkDotNet.Artifacts, in the
+    root of the repository. BenchmarkDotNet replaces the reports of an earlier run
+    in the same folder, so give a different folder each time.
 
 .PARAMETER ListProjects
     Returns the names of the projects and does not run anything. Used by CI to
@@ -83,7 +85,7 @@ if ($ListProjects) {
 }
 
 # Resolve the folder here, because a relative path means the caller's folder.
-$outputRoot = if ($Output) { $PSCmdlet.GetUnresolvedProviderPathFromPSPath($Output) } else { Join-Path $repoRoot 'BenchmarkDotNet.Artifacts' }
+$outputRoot = if ($Output) { $PSCmdlet.GetUnresolvedProviderPathFromPSPath($Output) } else { Join-Path $repoRoot 'BenchmarkDotNet.Artifacts' ((Get-Date -Format 'yyyyMMdd-HHmmss') + ($Dry ? '-dry' : '')) }
 
 # Builds a project, writes the output to the console and to a log file, and returns whether it succeeded.
 function Invoke-Build([string] $ProjectFile, [string] $LogFile) {

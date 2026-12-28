@@ -37,7 +37,7 @@ dotnet run -c Release --project Reaqtive/Core/Perf.Reaqtive.Linq -- --filter '*S
 
 `--job Short` gives a quick indication. Use the default job for any result that you act on. Use `-- --help` to list all the options.
 
-The script and the project both write the results to `BenchmarkDotNet.Artifacts`, which git ignores: the script to a folder for each project, and `dotnet run` to the current folder. Reports from earlier runs stay there. The `Job` line in a report says whether it is from a dry run.
+The script and the project both write the results to `BenchmarkDotNet.Artifacts`, which git ignores. The script creates a new folder there for each run, with `-dry` at the end of the name for a dry run. **`dotnet run` replaces the reports of the benchmark classes that it runs again**, so copy any results that you want to keep, or choose another folder with `--artifacts`.
 
 ### Prepare the machine
 
@@ -141,7 +141,7 @@ Good benchmarks in this repository:
 | | When | What it does |
 | --- | --- | --- |
 | Build, in `azure-pipelines.yml` | Every pull request | Builds the benchmark projects, but does not run them. |
-| Allocation tests, in the normal test projects | Every pull request | Fail if a path that is known not to allocate starts to allocate. They use `AssertEx.DoesNotAllocate`. |
+| Allocation tests, in the normal test projects | Every pull request | Fail if a path that is known not to allocate starts to allocate. They use `AllocationAssert.DoesNotAllocate`. |
 | Full results, in `azure-pipelines-benchmarks.yml` | Weekly, or when someone starts it | Runs the benchmarks on Windows and Linux, and publishes the Markdown and JSON results as artifacts. Fails if a benchmark does not work. Choose "Check only" to run each one once without measuring. |
 
 The build does not show whether the benchmarks still work, so run the project with `-Dry` if you change a benchmark or the code that it uses.

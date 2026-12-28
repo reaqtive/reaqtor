@@ -36,6 +36,6 @@ public class AllocationTests
 
         Assert.AreEqual(expected, received);
 
-        AssertEx.DoesNotAllocate(() => source.OnNext(1));
+        AllocationAssert.DoesNotAllocate(() => source.OnNext(1));
     }
 }

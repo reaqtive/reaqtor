@@ -24,7 +24,7 @@ public class ExpressionEqualityComparatorAllocationTests
         Assert.AreNotSame(x, y);
         Assert.IsTrue(comparator.Equals(x, y));
 
-        AssertEx.DoesNotAllocate(() =>
+        AllocationAssert.DoesNotAllocate(() =>
         {
             comparator.Clear();
             comparator.Equals(x, y);
@@ -38,7 +38,7 @@ public class ExpressionEqualityComparatorAllocationTests
 
         var x = CreateQuery();
 
-        AssertEx.DoesNotAllocate(() =>
+        AllocationAssert.DoesNotAllocate(() =>
         {
             comparator.Clear();
             comparator.GetHashCode(x);

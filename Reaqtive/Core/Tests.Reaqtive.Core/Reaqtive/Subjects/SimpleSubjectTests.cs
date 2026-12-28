@@ -133,6 +133,6 @@ public class SimpleSubjectTests
 
         Assert.AreEqual(observers, received);
 
-        AssertEx.DoesNotAllocate(() => s.OnNext(1));
+        AllocationAssert.DoesNotAllocate(() => s.OnNext(1));
     }
 }
