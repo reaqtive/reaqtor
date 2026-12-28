@@ -127,7 +127,7 @@ If a result explains a decision, write a short note in the comment at the start 
 
 2. Add the project to `All.slnx` and to the solution of its area, in a `perf` folder.
 3. Add a public class with benchmarks. In the comment at the start, say what question it answers, and what is warm and what is cold.
-4. Run the project with `-Dry`. The script and the pipelines find it by its name.
+4. Run the project with `-Dry`. The script and the benchmark pipeline find it by its name.
 
 Good benchmarks in this repository:
 
@@ -136,12 +136,14 @@ Good benchmarks in this repository:
 - measure cold and warm caches separately, and use only the parameter values that answer the question;
 - dispose what they create. A `PhysicalScheduler` that is not disposed stops the process from ending.
 
-## What CI checks
+## What the pipelines do
 
 | | When | What it does |
 | --- | --- | --- |
-| Benchmark check, in `azure-pipelines.yml` | Every pull request | Runs every benchmark once, on Windows and Linux. Fails if one does not work. |
+| Build, in `azure-pipelines.yml` | Every pull request | Builds the benchmark projects, but does not run them. |
 | Allocation tests, in the normal test projects | Every pull request | Fail if a path that is known not to allocate starts to allocate. They use `AssertEx.DoesNotAllocate`. |
-| Full results, in `azure-pipelines-benchmarks.yml` | Weekly, or when someone starts it | Publishes the Markdown and JSON results as artifacts. |
+| Full results, in `azure-pipelines-benchmarks.yml` | Weekly, or when someone starts it | Runs the benchmarks on Windows and Linux, and publishes the Markdown and JSON results as artifacts. Fails if a benchmark does not work. Choose "Check only" to run each one once without measuring. |
 
-**CI does not check speed.** Hosted agents are too noisy, so no check fails because something is slower, and nobody is told. If a change can affect a path that matters, compare the two commits yourself and put the result in the pull request.
+The build does not show whether the benchmarks still work, so run the project with `-Dry` if you change a benchmark or the code that it uses.
+
+**No pipeline checks speed.** Hosted agents are too noisy, so no check fails because something is slower, and nobody is told. If a change can affect a path that matters, compare the two commits yourself and put the result in the pull request.

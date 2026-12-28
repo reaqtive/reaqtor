@@ -1,7 +1,10 @@
-# Runs the benchmarks in full and publishes the results as artifacts, on Windows and Linux.
+# Runs the benchmarks in full and publishes the results as artifacts, on Windows and Linux. This is the only
+# pipeline that runs benchmarks: azure-pipelines.yml builds them but does not run them. The logic is in
+# eng/Run-Benchmarks.ps1, so it is the same for a local run.
 #
 # It runs every Saturday if main has changed since the last weekly run. To run it for another branch, or for
-# some of the benchmarks, choose Run pipeline in Azure DevOps and set the parameters.
+# some of the benchmarks, choose Run pipeline in Azure DevOps and set the parameters. Choose "Check only" to
+# run every benchmark once, which shows whether they work but does not measure anything.
 #
 # The results are for a person to read: see Docfx/benchmarks.md. Nothing here compares them or fails because
 # of them, as hosted agents are noisy and two runs can use different hardware. Compare results within a run.
@@ -14,7 +17,7 @@
 # Duration: a default job takes about 30 to 75 seconds for each case and runtime, depending on how noisy the
 # machine is, and the generated build takes a few minutes for each runtime. The largest project has 55
 # cases, so with two runtimes a job should take one to three hours. A hosted agent stops any job after six
-# hours, or after one hour if the organization has only the free tier, which is too short for this pipeline.
+# hours.
 
 trigger: none
 pr: none
@@ -43,6 +46,10 @@ parameters:
   - net10.0 net11.0
   - net10.0
   - net11.0
+- name: dry
+  displayName: Check only (run each benchmark once, without measuring)
+  type: boolean
+  default: false
 
 variables:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
@@ -89,9 +96,41 @@ jobs:
   pool:
     vmImage: $(vmImage)
   steps:
-  - template: azure-pipelines-benchmark-steps.yml
-    parameters:
-      artifact: Benchmarks_$(benchmarkOs)_$(benchmarkProject)
-      project: $(benchmarkProject)
-      filter: ${{ parameters.filter }}
-      runtimes: ${{ parameters.runtimes }}
+  # Nerdbank.GitVersioning needs the whole history, and new pipelines fetch one commit by default.
+  - checkout: self
+    fetchDepth: 0
+
+  - task: UseDotNet@2
+    displayName: Use .NET SDK from global.json
+    inputs:
+      useGlobalJson: true
+      performMultiLevelLookup: true
+
+  # The projects target net10.0, so running them needs the .NET 10 runtime alongside the SDK.
+  - task: UseDotNet@2
+    displayName: Use .NET 10 runtime (benchmark target framework)
+    inputs:
+      packageType: runtime
+      version: 10.0.x
+      performMultiLevelLookup: true
+
+  # The values come through environment variables, so that PowerShell does not run text from a parameter.
+  - pwsh: >-
+      ./eng/Run-Benchmarks.ps1
+      -Dry:($env:BENCHMARK_DRY -eq 'true')
+      -Project $env:BENCHMARK_PROJECT
+      -Filter ("$env:BENCHMARK_FILTER" -split ' ' -ne '')
+      -Runtimes ("$env:BENCHMARK_RUNTIMES" -split ' ' -ne '')
+      -Output '$(Build.ArtifactStagingDirectory)/Benchmarks'
+    displayName: Run benchmarks
+    env:
+      BENCHMARK_DRY: ${{ parameters.dry }}
+      BENCHMARK_PROJECT: $(benchmarkProject)
+      BENCHMARK_FILTER: ${{ parameters.filter }}
+      BENCHMARK_RUNTIMES: ${{ parameters.runtimes }}
+
+  # An artifact cannot be replaced, so the name has the attempt number, or a retry of the job would fail here.
+  - publish: $(Build.ArtifactStagingDirectory)/Benchmarks
+    artifact: Benchmarks_$(benchmarkOs)_$(benchmarkProject)_$(System.JobAttempt)
+    displayName: Publish logs and results
+    condition: always()

@@ -40,7 +40,7 @@
 
 .EXAMPLE
     ./eng/Run-Benchmarks.ps1 -Dry
-    Checks that every benchmark works (what CI runs for a pull request).
+    Checks that every benchmark works.
 
 .EXAMPLE
     ./eng/Run-Benchmarks.ps1 -Project Perf.Reaqtive.* -Filter *PriorityQueue*
