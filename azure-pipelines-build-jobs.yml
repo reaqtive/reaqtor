@@ -14,6 +14,14 @@
                 useGlobalJson: true
                 performMultiLevelLookup: true
 
+            # The projects target net10.0, so running the tests needs the .NET 10 runtime alongside the SDK.
+            - task: UseDotNet@2
+              displayName: Use .NET 10 runtime (test target framework)
+              inputs:
+                packageType: runtime
+                version: 10.0.x
+                performMultiLevelLookup: true
+
             - powershell: |
                 $existing = & dotnet tool list -g | Select-String "nbgv" 
                 if (!$existing) {
