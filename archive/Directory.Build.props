@@ -9,6 +9,14 @@
     the build, so opening these solutions in Visual Studio surfaces no analyzer noise on code nobody
     will refactor.
   -->
+  <!--
+    The archived Perf projects keep their own BenchmarkDotNet references and entry points. This must come
+    before the import, which would otherwise add the shared ones.
+  -->
+  <PropertyGroup>
+    <UseSharedBenchmarkInfrastructure>false</UseSharedBenchmarkInfrastructure>
+  </PropertyGroup>
+
   <Import Project="../Directory.Build.props" />
 
   <PropertyGroup>

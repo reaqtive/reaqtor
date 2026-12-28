@@ -199,6 +199,29 @@
     <Compile Include="$(MSBuildThisFileDirectory)\Common\TestUtilities\AssertEx.cs" Link="AssertEx.cs" />
   </ItemGroup>
 
+  <!--
+    Benchmark projects (Perf.*) get BenchmarkDotNet, the shared configuration and the entry point from
+    here, so a project file needs only a target framework, its project references and any extra packages,
+    and has no Program.cs. The archive/ subtree opts out by setting UseSharedBenchmarkInfrastructure to
+    false before it imports this file: its Perf projects are frozen net472 code with their own Main.
+
+    Do not set Configuration in a project to force Release. It has no effect when -c is used, and
+    BenchmarkDotNet refuses to run a build that is not optimized anyway. Use `dotnet run -c Release`.
+  -->
+  <PropertyGroup>
+    <UseSharedBenchmarkInfrastructure Condition="'$(UseSharedBenchmarkInfrastructure)' == ''">$(IsPerfProject)</UseSharedBenchmarkInfrastructure>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UseSharedBenchmarkInfrastructure)' == 'true'">
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseSharedBenchmarkInfrastructure)' == 'true'">
+    <PackageReference Include="BenchmarkDotNet" />
+    <Compile Include="$(MSBuildThisFileDirectory)Common\BenchmarkUtilities\BenchmarkConfig.cs" Link="BenchmarkConfig.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Common\BenchmarkUtilities\Program.cs" Link="Program.cs" />
+  </ItemGroup>
+
   <ItemGroup Condition="!$(AssemblyName.StartsWith('Tests.')) And !$(AssemblyName.StartsWith('Perf.')) And !$(AssemblyName.EndsWith('.Perf')) And !$(AssemblyName.Contains('Playground'))">
     <InternalsVisibleTo Include="Tests.$(AssemblyName)" />
   </ItemGroup>
