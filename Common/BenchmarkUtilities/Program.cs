@@ -13,16 +13,26 @@ namespace Perf;
 /// </summary>
 internal static class Program
 {
+    /// <summary>
+    /// The options that print something and do not run any benchmarks.
+    /// </summary>
+    private static readonly string[] s_informationOptions = ["--help", "--info", "--list", "--version"];
+
     /// <returns>
-    /// Zero if every selected benchmark ran, or one if any did not. BenchmarkDotNet itself only prints a
-    /// message for a benchmark that does not build or that throws, so a script would not notice.
+    /// Zero if every selected benchmark ran, or one if any did not or if there were none, as when a filter
+    /// matches nothing. BenchmarkDotNet itself only prints a message in these cases, so a script would not
+    /// notice.
     /// </returns>
     public static int Main(string[] args)
     {
-        var summaries = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, BenchmarkConfig.Create());
+        var summaries = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, BenchmarkConfig.Create()).ToArray();
 
-        return summaries.All(Succeeded) ? 0 : 1;
+        var succeeded = summaries.Length > 0 ? summaries.All(Succeeded) : args.Any(IsInformationOption);
+
+        return succeeded ? 0 : 1;
     }
+
+    private static bool IsInformationOption(string arg) => s_informationOptions.Contains(arg.Split('=')[0], StringComparer.OrdinalIgnoreCase);
 
     private static bool Succeeded(Summary summary) =>
         !summary.HasCriticalValidationErrors
