@@ -5,6 +5,11 @@
 # All files
 [*]
 indent_style = space
+# Matches "eol=lf" in .gitattributes
+end_of_line = lf
+
+[*.{bat,cmd}]
+end_of_line = crlf
 
 # yaml
 [*.{yml,yaml}]

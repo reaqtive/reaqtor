@@ -1,5 +1,11 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Normalize text files to LF in the repository and check them out as LF on every platform, whatever
+# core.autocrlf says. Keep in step with end_of_line in .editorconfig: IDE0055 fails the build when a
+# source file's line endings differ from it.
+* text=auto eol=lf
+
+# Windows command scripts need CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
 
 # Custom for Visual Studio
 *.cs     diff=csharp
