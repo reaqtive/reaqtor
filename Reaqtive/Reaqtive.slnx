@@ -14,6 +14,11 @@
     <Project Path="../Nuqleon/Core/LINQ/Nuqleon.Linq.Expressions.Bonsai.Serialization/Nuqleon.Linq.Expressions.Bonsai.Serialization.csproj" />
     <Project Path="../Nuqleon/Core/LINQ/Nuqleon.Linq.Expressions.Bonsai/Nuqleon.Linq.Expressions.Bonsai.csproj" />
   </Folder>
+  <Folder Name="/perf/" />
+  <Folder Name="/perf/Core/">
+    <Project Path="Core/Perf.Reaqtive.Linq/Perf.Reaqtive.Linq.csproj" />
+    <Project Path="Core/Perf.Reaqtive.Scheduler/Perf.Reaqtive.Scheduler.csproj" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Core/">
     <Project Path="Core/Reaqtive.Core/Reaqtive.Core.csproj" />

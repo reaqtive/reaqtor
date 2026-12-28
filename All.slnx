@@ -100,6 +100,10 @@
   </Folder>
   <Folder Name="/Reaqtive/" />
   <Folder Name="/Reaqtive/Core/" />
+  <Folder Name="/Reaqtive/Core/perf/">
+    <Project Path="Reaqtive/Core/Perf.Reaqtive.Linq/Perf.Reaqtive.Linq.csproj" />
+    <Project Path="Reaqtive/Core/Perf.Reaqtive.Scheduler/Perf.Reaqtive.Scheduler.csproj" />
+  </Folder>
   <Folder Name="/Reaqtive/Core/src/">
     <Project Path="Reaqtive/Core/Reaqtive.Core/Reaqtive.Core.csproj" />
     <Project Path="Reaqtive/Core/Reaqtive.Interfaces/Reaqtive.Interfaces.csproj" />
