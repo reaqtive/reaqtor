@@ -4,8 +4,14 @@
   <Folder Name="/perf/Core/BCL/">
     <Project Path="Core/BCL/Perf.Nuqleon.Memory/Perf.Nuqleon.Memory.csproj" />
   </Folder>
+  <Folder Name="/perf/Core/DataModel/">
+    <Project Path="Core/DataModel/Perf.Nuqleon.DataModel/Perf.Nuqleon.DataModel.csproj" />
+  </Folder>
   <Folder Name="/perf/Core/JSON/">
     <Project Path="Core/JSON/Perf.Nuqleon.Json.Serialization/Perf.Nuqleon.Json.Serialization.csproj" />
+  </Folder>
+  <Folder Name="/perf/Core/LINQ/">
+    <Project Path="Core/LINQ/Perf.Nuqleon.Linq/Perf.Nuqleon.Linq.csproj" />
   </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Core/" />
