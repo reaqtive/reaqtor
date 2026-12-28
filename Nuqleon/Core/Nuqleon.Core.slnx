@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/BCL/" />
+  <Folder Name="/BCL/perf/">
+    <Project Path="BCL/Perf.Nuqleon.Memory/Perf.Nuqleon.Memory.csproj" />
+  </Folder>
   <Folder Name="/BCL/src/">
     <Project Path="BCL/Nuqleon.Collections.Specialized/Nuqleon.Collections.Specialized.csproj" />
     <Project Path="BCL/Nuqleon.Documentation/Nuqleon.Documentation.csproj" />
@@ -30,13 +33,15 @@
     <Project Path="DataModel/Tests.Nuqleon.DataModel/Tests.Nuqleon.DataModel.csproj" />
   </Folder>
   <Folder Name="/JSON/" />
+  <Folder Name="/JSON/perf/">
+    <Project Path="JSON/Perf.Nuqleon.Json.Serialization/Perf.Nuqleon.Json.Serialization.csproj" />
+  </Folder>
   <Folder Name="/JSON/src/">
     <Project Path="JSON/Nuqleon.Json.Interop.Newtonsoft/Nuqleon.Json.Interop.Newtonsoft.csproj" />
     <Project Path="JSON/Nuqleon.Json.Serialization/Nuqleon.Json.Serialization.csproj" />
     <Project Path="JSON/Nuqleon.Json/Nuqleon.Json.csproj" />
   </Folder>
   <Folder Name="/JSON/test/">
-    <Project Path="JSON/Perf.Nuqleon.Json.Serialization/Perf.Nuqleon.Json.Serialization.csproj" />
     <Project Path="JSON/Tests.Nuqleon.Json.Interop.Newtonsoft/Tests.Nuqleon.Json.Interop.Newtonsoft.csproj" />
     <Project Path="JSON/Tests.Nuqleon.Json.Serialization/Tests.Nuqleon.Json.Serialization.csproj" />
     <Project Path="JSON/Tests.Nuqleon.Json/Tests.Nuqleon.Json.csproj" />
