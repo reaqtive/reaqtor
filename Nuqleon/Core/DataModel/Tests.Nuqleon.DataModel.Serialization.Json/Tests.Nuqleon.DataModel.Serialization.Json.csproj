@@ -5,6 +5,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\..\..\Common\TestUtilities\GoldenFile.cs" Link="GoldenFile.cs" />
+    <None Remove="Data\Golden\*.txt" />
+    <EmbeddedResource Include="Data\Golden\*.txt" LogicalName="$(AssemblyName).Data.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Nuqleon.DataModel.CompilerServices\Nuqleon.DataModel.CompilerServices.csproj" />
     <ProjectReference Include="..\Nuqleon.DataModel.Serialization.Json\Nuqleon.DataModel.Serialization.Json.csproj" />
     <ProjectReference Include="..\Nuqleon.DataModel\Nuqleon.DataModel.csproj" />

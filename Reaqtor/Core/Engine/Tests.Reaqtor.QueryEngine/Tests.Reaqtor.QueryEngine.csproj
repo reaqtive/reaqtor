@@ -15,6 +15,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\..\..\Common\TestUtilities\GoldenFile.cs" Link="GoldenFile.cs" />
+    <None Remove="Data\Golden\*.txt" />
+    <EmbeddedResource Include="Data\Golden\*.txt" LogicalName="$(AssemblyName).Data.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
