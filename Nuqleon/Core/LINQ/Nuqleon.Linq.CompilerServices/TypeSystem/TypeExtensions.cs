@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Linq.CompilerServices;
 using System.Linq.CompilerServices.TypeSystem;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 
 namespace System;
@@ -591,6 +592,23 @@ public static class TypeExtensions
                 //     order of the search only matters if there is more than one match.
                 //
                 var interfaces = type.GetInterfaces();
+
+                //
+                // NB: This does not hold for a type that is still being built. It only returns the interfaces that are
+                //     declared on the type itself, so search those interfaces and the base type as well.
+                //
+                if (type is TypeBuilder)
+                {
+                    var result = FindGenericInterfaceDepthFirst(interfaces, definition, []);
+                    if (result != null)
+                    {
+                        return result;
+                    }
+
+                    type = type.BaseType;
+                    continue;
+                }
+
                 var match = default(Type);
 
                 for (int i = 0; i < interfaces.Length; i++)

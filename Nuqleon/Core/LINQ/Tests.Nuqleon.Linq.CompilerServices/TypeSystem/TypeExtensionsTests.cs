@@ -13,6 +13,7 @@ using System.Linq.CompilerServices;
 using System.Linq.CompilerServices.TypeSystem;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Reflection.Emit;
 
 using Tests.VisualBasic;
 
@@ -247,6 +248,23 @@ public class TypeExtensionsTests
             Assert.IsNull(new CountingType(type, counter).FindGenericType(typeof(IEnumerable<>)));
             Assert.AreEqual(1, counter.Count, type.Name);
         }
+    }
+
+    [TestMethod]
+    public void FindGenericType_TypeBuilder()
+    {
+        var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("FindGenericType"), AssemblyBuilderAccess.Run).DefineDynamicModule("FindGenericType");
+
+        // NB: Until the type is created, GetInterfaces only returns the interfaces that are declared on the type itself.
+        var inheritedFromBase = module.DefineType("InheritedFromBase", TypeAttributes.Public, typeof(List<int>));
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedFromBase.FindGenericType(typeof(IEnumerable<>)));
+        Assert.IsNull(inheritedFromBase.FindGenericType(typeof(IObservable<>)));
+
+        var inheritedFromInterface = module.DefineType("InheritedFromInterface", TypeAttributes.Public, typeof(object), [typeof(IList<int>)]);
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedFromInterface.FindGenericType(typeof(IEnumerable<>)));
+
+        var inheritedThenDeclared = module.DefineType("InheritedThenDeclared", TypeAttributes.Public, typeof(object), [typeof(IList<int>), typeof(IEnumerable<string>)]);
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedThenDeclared.FindGenericType(typeof(IEnumerable<>)));
     }
 
     private interface IMatch<T> { }
