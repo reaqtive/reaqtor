@@ -6,12 +6,14 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="Nuqleon.Json.Interop.Newtonsoft/Nuqleon.Json.Interop.Newtonsoft.csproj" />
+    <Project Path="Nuqleon.Json.Interop.SystemTextJson/Nuqleon.Json.Interop.SystemTextJson.csproj" />
     <Project Path="Nuqleon.Json.Serialization/Nuqleon.Json.Serialization.csproj" />
     <Project Path="Nuqleon.Json/Nuqleon.Json.csproj" />
     <Project Path="Perf.Nuqleon.Json.Serialization/Perf.Nuqleon.Json.Serialization.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="Tests.Nuqleon.Json.Interop.Newtonsoft/Tests.Nuqleon.Json.Interop.Newtonsoft.csproj" />
+    <Project Path="Tests.Nuqleon.Json.Interop.SystemTextJson/Tests.Nuqleon.Json.Interop.SystemTextJson.csproj" />
     <Project Path="Tests.Nuqleon.Json.Serialization/Tests.Nuqleon.Json.Serialization.csproj" />
     <Project Path="Tests.Nuqleon.Json/Tests.Nuqleon.Json.csproj" />
   </Folder>

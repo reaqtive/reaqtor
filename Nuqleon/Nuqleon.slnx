@@ -17,6 +17,7 @@
   </Folder>
   <Folder Name="/src/Core/JSON/">
     <Project Path="Core/JSON/Nuqleon.Json.Interop.Newtonsoft/Nuqleon.Json.Interop.Newtonsoft.csproj" />
+    <Project Path="Core/JSON/Nuqleon.Json.Interop.SystemTextJson/Nuqleon.Json.Interop.SystemTextJson.csproj" />
     <Project Path="Core/JSON/Nuqleon.Json.Serialization/Nuqleon.Json.Serialization.csproj" />
     <Project Path="Core/JSON/Nuqleon.Json/Nuqleon.Json.csproj" />
   </Folder>
@@ -57,6 +58,7 @@
   <Folder Name="/test/Core/JSON/">
     <Project Path="Core/JSON/Perf.Nuqleon.Json.Serialization/Perf.Nuqleon.Json.Serialization.csproj" />
     <Project Path="Core/JSON/Tests.Nuqleon.Json.Interop.Newtonsoft/Tests.Nuqleon.Json.Interop.Newtonsoft.csproj" />
+    <Project Path="Core/JSON/Tests.Nuqleon.Json.Interop.SystemTextJson/Tests.Nuqleon.Json.Interop.SystemTextJson.csproj" />
     <Project Path="Core/JSON/Tests.Nuqleon.Json.Serialization/Tests.Nuqleon.Json.Serialization.csproj" />
     <Project Path="Core/JSON/Tests.Nuqleon.Json/Tests.Nuqleon.Json.csproj" />
   </Folder>
