@@ -20,7 +20,8 @@
 // miss finds the nested lambda expressions of the third and later operators in the cache.
 //
 // Compile returns before the new code is JIT-compiled. "CompileAndInvoke" adds one use of the delegate, which
-// forces that, and is the fairer comparison.
+// forces that, and is the fairer comparison. This matters most for an outlined miss, which JIT-compiles all
+// its code before it returns, when the other benchmarks still have most of theirs to do.
 //
 
 using System.Linq.Expressions;
@@ -141,4 +142,10 @@ public class CompilationBenchmarks
 
     [BenchmarkCategory("CompileAndInvoke"), Benchmark]
     public double Cached_Miss_AndInvoke() => Invoke(Cached_Miss());
+
+    [BenchmarkCategory("CompileAndInvoke"), Benchmark]
+    public double Cached_Hit_Outlined_AndInvoke() => Invoke(Cached_Hit_Outlined());
+
+    [BenchmarkCategory("CompileAndInvoke"), Benchmark]
+    public double Cached_Miss_Outlined_AndInvoke() => Invoke(Cached_Miss_Outlined());
 }

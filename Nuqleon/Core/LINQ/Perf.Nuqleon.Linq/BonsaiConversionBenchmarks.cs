@@ -18,6 +18,10 @@
 // The slim tree comes from the deserializer, as it does when an engine recovers. Its constants are still
 // JSON, so ToExpression also converts those, using the memoized delegates (see ConstantSerializer).
 //
+// ToExpression converts the same slim tree each time. Slim types and members keep their hash code after the
+// first use, so these results leave out the cost of hashing, which an engine pays because it converts each
+// tree once. "Bonsai_DeserializeAndReduce" in BonsaiSerializationBenchmarks uses a new slim tree each time.
+//
 
 using System.Linq.Expressions;
 using System.Reflection;
