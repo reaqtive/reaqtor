@@ -993,6 +993,56 @@ public partial class DataSerializerTests
     }
 
     [TestMethod]
+    public void DataSerializer_CustomConverter_AsksOncePerType()
+    {
+        var conv = new CountingConv();
+        var ser = new SerializationHelper(conv).DataSerializer;
+
+        var readings = Enumerable.Range(0, 10).Select(i => new Reading { Id = i, Value = i + 0.5, Samples = [i, i + 1, i + 2] }).ToArray();
+
+        for (var i = 0; i < 2; i++)
+        {
+            var ms = new MemoryStream();
+            ser.Serialize(readings, ms);
+            ms.Position = 0;
+
+            var res = ser.Deserialize<Reading[]>(ms);
+
+            Assert.HasCount(readings.Length, res);
+
+            for (var j = 0; j < readings.Length; j++)
+            {
+                Assert.AreEqual(readings[j].Id, res[j].Id);
+                Assert.AreEqual(readings[j].Value, res[j].Value);
+                CollectionAssert.AreEqual(readings[j].Samples, res[j].Samples);
+            }
+        }
+
+        // NB: These types cannot be converted. Asking again for each value is slow for a converter that inspects the type.
+        Assert.AreEqual(1, conv.Calls[typeof(int)]);
+        Assert.AreEqual(1, conv.Calls[typeof(double)]);
+        Assert.AreEqual(1, conv.Calls[typeof(Reading)]);
+    }
+
+    [TestMethod]
+    public void DataSerializer_CustomConverter_DoesNotChangeOtherTypes()
+    {
+        var reading = new Reading { Id = 42, Value = 1.5, Samples = [1, 2, 3] };
+
+        var expected = new MemoryStream();
+        new SerializationHelper().DataSerializer.Serialize(reading, expected);
+
+        var actual = new MemoryStream();
+        var ser = new SerializationHelper(new CountingConv()).DataSerializer;
+        ser.Serialize(reading, actual);
+        CollectionAssert.AreEqual(expected.ToArray(), actual.ToArray());
+
+        actual.SetLength(0);
+        ser.Serialize(reading, actual);
+        CollectionAssert.AreEqual(expected.ToArray(), actual.ToArray());
+    }
+
+    [TestMethod]
     public void DataSerializer_ExpressionToExpression()
     {
         var ser = new SerializationHelper();
@@ -1235,6 +1285,35 @@ public partial class DataSerializerTests
         public T Eval() => Expression.Evaluate<T>();
 
         public Expression Expression { get; }
+    }
+
+    private sealed class CountingConv : DataConverter
+    {
+        public Dictionary<Type, int> Calls { get; } = [];
+
+        public override bool TryCanConvert(Type fromType, out Type toType)
+        {
+            Calls[fromType] = Calls.GetValueOrDefault(fromType) + 1;
+
+            toType = null;
+            return false;
+        }
+
+        public override object ConvertTo(object value, Type sourceType, Type targetType) => throw new NotImplementedException();
+
+        public override object ConvertFrom(object value, Type sourceType, Type targetType) => throw new NotImplementedException();
+    }
+
+    private class Reading
+    {
+        [Mapping("id")]
+        public int Id { get; set; }
+
+        [Mapping("value")]
+        public double Value { get; set; }
+
+        [Mapping("samples")]
+        public int[] Samples { get; set; }
     }
 
     private class BarConv : DataConverter
