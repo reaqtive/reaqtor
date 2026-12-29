@@ -239,8 +239,8 @@ internal sealed class Tokenizer
                                                         throw new ParseException("Unrecognized Unicode escape sequence.", i, ParseError.InvalidToken);
                                                     }
 
-                                                    var u = char.ConvertFromUtf32(val);
-                                                    sb.Append(u);
+                                                    // NB: This is a UTF-16 code unit. Characters outside the BMP are written as two of these escapes.
+                                                    sb.Append((char)val);
                                                     i += 4;
                                                 }
                                                 break;

@@ -97,6 +97,27 @@ public class ParserTests
     }
 
     [TestMethod]
+    public void Parser_EscapedSurrogates()
+    {
+        foreach (var (json, expected) in new[]
+        {
+            (@"""\uD83D\uDE00""", "\uD83D\uDE00"),
+            (@"""a\ud83d\ude00b\u00E9""", "a\uD83D\uDE00b\u00E9"),
+
+            // NB: A string with only one half of a pair is valid JSON.
+            (@"""a\uD83Db""", "a\uD83Db"),
+            (@"""\uDE00""", "\uDE00"),
+        })
+        {
+            var res = (ConstantExpression)JsonParser.Parse(json, ensureTopLevelObjectOrArray: false);
+            Assert.AreEqual(expected, (string)res.Value, json);
+        }
+
+        var obj = (ObjectExpression)JsonParser.Parse(@"{""\uD83D\uDE00"":1}");
+        Assert.IsTrue(obj.Members.ContainsKey("\uD83D\uDE00"));
+    }
+
+    [TestMethod]
     public void Parser_Assembly()
     {
         Type type = typeof(JsonParser);
