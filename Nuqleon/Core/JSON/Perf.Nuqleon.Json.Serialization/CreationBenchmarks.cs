@@ -21,6 +21,7 @@
 // in System.Text.Json and Newtonsoft.Json still help them. To measure the first creation in a process,
 // run with: --strategy ColdStart --launchCount 20 --warmupCount 0 --iterationCount 1 --invocationCount 1
 // --unrollFactor 1
+// The setup does not use any of the libraries, so that the first creation is cold for all of them.
 //
 // The large payload is left out, as its cost here would be that of the nested payload plus one type.
 //
@@ -51,7 +52,21 @@ public class CreationBenchmarks<T>
     public void Setup()
     {
         _value = Payloads.Create<T>();
-        _json = SystemTextJson.Serialize(_value);
+        _json = Payloads.CreateJson<T>();
+    }
+
+    /// <summary>
+    /// Checks the JSON text here and not in the setup, which must not use a library before it is measured.
+    /// </summary>
+    [GlobalCleanup]
+    public void Check()
+    {
+        var expected = SystemTextJson.Serialize(_value);
+
+        if (_json != expected)
+        {
+            throw new InvalidOperationException($"The JSON text for '{typeof(T)}' is '{_json}', but the value is '{expected}'.");
+        }
     }
 
     private static JsonSerializerOptions CreateOptions()
