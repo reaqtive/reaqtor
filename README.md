@@ -21,13 +21,20 @@ Reaqtor is available under the [MIT open source license](https://opensource.org/
 
 ## Building
 
-To build Reaqtor, you will need the [.NET SDK](https://dotnet.microsoft.com/download) ([version 10.0](https://dotnet.microsoft.com/download/dotnet/10.0) or later). Clone this repo, and in the root folder run this command:
+To build Reaqtor, you will need the [.NET SDK](https://dotnet.microsoft.com/download) ([version 11.0.101](https://dotnet.microsoft.com/download/dotnet/11.0) or a later 11.0.1xx patch, as pinned in `global.json`) and, to run the tests, the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Clone this repo, and in the root folder run this command:
 
 ```
 dotnet build All.slnx
 ```
 
 Alternatively, you can open `All.slnx` in Visual Studio 2022 (17.13 or later) or JetBrains Rider (2024.3 or later) — versions that support the XML-based `.slnx` solution format — and build it in the usual way.
+
+If you cloned this repo on Windows before it moved to LF line endings, the build can fail with `IDE0055` errors in files that you did not change. To fix this, commit your work first, because these commands discard uncommitted changes, and then run:
+
+```
+git rm -rq --cached .
+git reset --hard
+```
 
 ### Running Example Notebooks
 
