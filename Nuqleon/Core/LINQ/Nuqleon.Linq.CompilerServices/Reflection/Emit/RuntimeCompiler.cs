@@ -26,14 +26,9 @@ public class RuntimeCompiler
     #region Fields
 
     /// <summary>
-    /// Cached default constructor for <see cref="CompilerGeneratedAttribute"/>.
+    /// Cached builder to apply <see cref="CompilerGeneratedAttribute"/> to generated types.
     /// </summary>
-    private static readonly ConstructorInfo s_compilerGeneratedAttributeCtor = typeof(CompilerGeneratedAttribute).GetConstructor(Type.EmptyTypes);
-
-    /// <summary>
-    /// Singleton instance of an empty byte array.
-    /// </summary>
-    private static readonly byte[] s_emptyBytes = [];
+    private static readonly CustomAttributeBuilder s_compilerGeneratedAttribute = new(typeof(CompilerGeneratedAttribute).GetConstructor(Type.EmptyTypes), []);
 
     /// <summary>
     /// Lazily instantiated module builder.
@@ -295,7 +290,7 @@ public class RuntimeCompiler
     public TypeBuilder GetNewAnonymousTypeBuilder()
     {
         var builder = _moduleBuilder.Value.DefineType(Constants.CS_ANONYMOUS_PREFIX + Interlocked.Increment(ref _anonymousTypeCount), TypeAttributes.Class | TypeAttributes.Public);
-        builder.SetCustomAttribute(s_compilerGeneratedAttributeCtor, s_emptyBytes);
+        builder.SetCustomAttribute(s_compilerGeneratedAttribute);
         return builder;
     }
 
@@ -507,7 +502,7 @@ public class RuntimeCompiler
     public TypeBuilder GetNewClosureTypeBuilder()
     {
         var builder = _moduleBuilder.Value.DefineType(Constants.CS_CLOSURE_PREFIX + Interlocked.Increment(ref _closureTypeCount), TypeAttributes.Class | TypeAttributes.Public);
-        builder.SetCustomAttribute(s_compilerGeneratedAttributeCtor, s_emptyBytes);
+        builder.SetCustomAttribute(s_compilerGeneratedAttribute);
         return builder;
     }
 
@@ -538,7 +533,7 @@ public class RuntimeCompiler
     public TypeBuilder GetNewRecordTypeBuilder()
     {
         var builder = _moduleBuilder.Value.DefineType(Constants.RECORD_PREFIX + Interlocked.Increment(ref _recordTypeCount), TypeAttributes.Class | TypeAttributes.Public);
-        builder.SetCustomAttribute(s_compilerGeneratedAttributeCtor, s_emptyBytes);
+        builder.SetCustomAttribute(s_compilerGeneratedAttribute);
         return builder;
     }
 
