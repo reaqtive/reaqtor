@@ -585,19 +585,60 @@ public static class TypeExtensions
 
             if (definition.IsInterface)
             {
+                //
+                // NB: GetInterfaces includes inherited interfaces, so one pass finds every match. Searching each
+                //     interface again is very slow for the numeric types, whose interfaces are deeply nested. The
+                //     order of the search only matters if there is more than one match.
+                //
                 var interfaces = type.GetInterfaces();
+                var match = default(Type);
+
                 for (int i = 0; i < interfaces.Length; i++)
                 {
                     Type interfaceType = interfaces[i];
-                    Type result = FindGenericTypeImpl(interfaceType, definition);
-                    if (result != null)
+                    if (interfaceType.IsGenericType && interfaceType.GetGenericTypeDefinition() == definition)
                     {
-                        return result;
+                        if (match != null)
+                        {
+                            return FindGenericInterfaceDepthFirst(interfaces, definition, []);
+                        }
+
+                        match = interfaceType;
                     }
                 }
+
+                return match;
             }
 
             type = type.BaseType;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Finds the first interface built from the specified definition, where each interface is followed by the interfaces it inherits.
+    /// </summary>
+    private static Type FindGenericInterfaceDepthFirst(Type[] interfaces, Type definition, HashSet<Type> visited)
+    {
+        for (int i = 0; i < interfaces.Length; i++)
+        {
+            Type interfaceType = interfaces[i];
+            if (!visited.Add(interfaceType))
+            {
+                continue;
+            }
+
+            if (interfaceType.IsGenericType && interfaceType.GetGenericTypeDefinition() == definition)
+            {
+                return interfaceType;
+            }
+
+            Type result = FindGenericInterfaceDepthFirst(interfaceType.GetInterfaces(), definition, visited);
+            if (result != null)
+            {
+                return result;
+            }
         }
 
         return null;
