@@ -63,6 +63,6 @@ Both implementations write the same JSON for data model types, apart from how so
 - Reading is strict. Comments, trailing commas, numbers and enum names in strings, and data after the value are errors. Property names are case-sensitive.
 - If a member is declared as a class and holds an instance of a derived class, only the members of the declared class are written. A `DataConverter` for the derived class is not used either.
 - Objects nested more than 64 levels deep can't be written. The other implementation writes them, but can't read them.
-- Multidimensional arrays, exceptions, and other types that use `ISerializable` are not supported.
+- Exceptions and other types that use `ISerializable` are not supported.
 
 The `SerializeTo` and `DeserializeFrom` methods that take a `Utf8JsonWriter`, `Utf8JsonReader`, `JsonWriter`, or `JsonReader` always use the matching implementation.

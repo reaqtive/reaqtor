@@ -39,7 +39,9 @@ internal sealed class SystemTextJsonSerializer
         new DecimalConverter(),
         new BigIntegerConverter(),
         new TimeOnlyConverter(),
+        new TypeJsonConverterFactory(),
         new StringTypeConverterFactory(),
+        new MultidimensionalArrayConverterFactory(),
         new ConstructedCollectionConverterFactory(),
         new RuntimeTypeConverterFactory(),
     ];

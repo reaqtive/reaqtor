@@ -157,6 +157,41 @@ public class SystemTextJsonTests
     }
 
     [TestMethod]
+    public void Types()
+    {
+        foreach (var type in new[] { typeof(int), typeof(List<>), typeof(Dictionary<string, int[]>), typeof(Node) })
+        {
+            AssertRoundtrip(type, Write(type.AssemblyQualifiedName));
+            Assert.AreEqual(type, Read<Type>(Write(type)));
+        }
+
+        AssertRoundtrip<Type>(null, "null");
+
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<Type>("\"No.Such.Type\""));
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<Type>("\"No.Such.Type, No.Such.Assembly\""));
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<Type>("\"\""));
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<Type>("1"));
+    }
+
+    [TestMethod]
+    public void MultidimensionalArrays()
+    {
+        AssertRoundtrip(new[,] { { 1, 2, 3 }, { 4, 5, 6 } }, "[[1,2,3],[4,5,6]]");
+        AssertRoundtrip(new[, ,] { { { "a" }, { null } }, { { "c" }, { "d" } } }, """[[["a"],[null]],[["c"],["d"]]]""");
+        AssertRoundtrip(new int[,][] { { [1, 2], [] } }, "[[[1,2],[]]]");
+        AssertRoundtrip(new int[0, 0], "[]");
+        AssertRoundtrip(new int[2, 0], "[[],[]]");
+        AssertRoundtrip<int[,]>(null, "null");
+
+        CollectionAssert.AreEqual(new[,] { { 1, 2, 3 }, { 4, 5, 6 } }, Read<int[,]>("[[1,2,3],[4,5,6]]"));
+
+        foreach (var json in new[] { "[1]", "[[1],[1,2]]", "[[1],[]]", "[[],[1]]", "[[1],null]", "{}", "[[1]", "[[\"x\"]]" })
+        {
+            Assert.ThrowsExactly<DataSerializerException>(() => Read<int[,]>(json), json);
+        }
+    }
+
+    [TestMethod]
     public void BigIntegers()
     {
         foreach (var value in new[] { BigInteger.Zero, BigInteger.MinusOne, BigInteger.Pow(10, 100), -BigInteger.Pow(10, 100) })
@@ -186,13 +221,12 @@ public class SystemTextJsonTests
     {
         // NB: The other implementation keeps the data in these. Writing an empty value would lose it without notice.
         AssertNotSupported(new InvalidOperationException("Oops"));
-        AssertNotSupported(typeof(int));
+        AssertNotSupported(typeof(int).GetMethod("ToString", Type.EmptyTypes));
         AssertNotSupported(new Action(Unsupported));
         AssertNotSupported(new Dynamic());
         AssertNotSupported(new JObject { ["a"] = 1 });
         AssertNotSupported(new JArray(1));
         AssertNotSupported(new JValue(1));
-        AssertNotSupported(new int[1, 1]);
         AssertNotSupported(new Dictionary<string, object> { ["a"] = new JValue(1) });
         AssertNotSupported(new Dictionary<string, object> { ["a"] = new InvalidOperationException("Oops") });
 

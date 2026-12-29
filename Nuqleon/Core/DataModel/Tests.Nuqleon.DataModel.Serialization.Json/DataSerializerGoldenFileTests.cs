@@ -284,7 +284,7 @@ public class DataSerializerGoldenFileTests
         yield return Case.Create("int[]", new[] { 1, 2, 3 });
         yield return Case.Create("int[] empty", Array.Empty<int>());
         yield return Case.Create("int[][]", new[] { new[] { 1 }, [2, 3], null });
-        yield return Case.Create("int[,]", new[,] { { 1, 2 }, { 3, 4 } }, canRead: !s_isSystemTextJson);
+        yield return Case.Create("int[,]", new[,] { { 1, 2 }, { 3, 4 } });
         yield return Case.Create("double[]", new[] { 1.0, 2.5, double.NaN });
         yield return Case.Create("List<string>", new List<string> { "a", null, "c" });
         yield return Case.Create("HashSet<int>", new HashSet<int> { 3, 1 });
