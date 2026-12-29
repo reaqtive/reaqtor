@@ -8,7 +8,10 @@
 // BD - November 2009, June 2013, June 2014 - Created this file.
 //
 
+using System.Globalization;
 using System.Text;
+
+using Nuqleon.Json.Parser;
 
 namespace Nuqleon.Json.Expressions;
 
@@ -68,6 +71,9 @@ internal static class JsonPrinter
                     break;
                 case '\n':
                     builder.Append(@"\n");
+                    break;
+                case < Tokenizer.FirstUnescapedCharacter:
+                    builder.Append(@"\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
                     break;
                 default:
                     builder.Append(c);

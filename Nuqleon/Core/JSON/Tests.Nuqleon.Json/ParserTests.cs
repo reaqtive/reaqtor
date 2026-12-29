@@ -118,6 +118,35 @@ public class ParserTests
     }
 
     [TestMethod]
+    public void Parser_ControlCharacters()
+    {
+        for (var c = '\0'; c <= '\u00A0'; c++)
+        {
+            var text = $"a{c}b";
+            var json = Expression.String(text).ToString();
+
+            Assert.AreEqual(text, ((ConstantExpression)JsonParser.Parse(json, ensureTopLevelObjectOrArray: false)).Value);
+
+            if (c is '"' or '\\')
+            {
+                continue;
+            }
+
+            // NB: JSON requires escapes for characters below U+0020 only.
+            if (c < ' ')
+            {
+                Assert.ThrowsExactly<ParseException>(() => JsonParser.Parse($"\"{text}\"", ensureTopLevelObjectOrArray: false), $"U+{(int)c:X4}");
+            }
+            else
+            {
+                Assert.AreEqual($"\"{text}\"", json);
+            }
+        }
+
+        Assert.AreEqual(@"""\u0000\u000b\u001f""", Expression.String("\0\v\u001F").ToString());
+    }
+
+    [TestMethod]
     public void Parser_Assembly()
     {
         Type type = typeof(JsonParser);
