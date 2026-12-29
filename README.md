@@ -29,6 +29,13 @@ dotnet build All.slnx
 
 Alternatively, you can open `All.slnx` in Visual Studio 2022 (17.13 or later) or JetBrains Rider (2024.3 or later) — versions that support the XML-based `.slnx` solution format — and build it in the usual way.
 
+If you cloned this repo on Windows before it moved to LF line endings, the build can fail with `IDE0055` errors in files that you did not change. To fix this, commit your work first, because these commands discard uncommitted changes, and then run:
+
+```
+git rm -rq --cached .
+git reset --hard
+```
+
 ### Running the Benchmarks
 
 The `Perf.*` projects contain benchmarks. To learn how to run them, compare two commits and read the results, see [Benchmarks](./Docfx/benchmarks.md).

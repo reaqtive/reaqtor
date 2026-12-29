@@ -23,6 +23,22 @@ internal static class Payloads
         _ => throw new NotSupportedException($"There is no payload of type '{typeof(T)}'."),
     });
 
+    /// <summary>
+    /// Returns the JSON text of the value that <see cref="Create{T}"/> returns, without using a serializer.
+    /// </summary>
+    public static string CreateJson<T>() => typeof(T) switch
+    {
+        var t when t == typeof(Person) => """{"Name":"Bart","Age":21}""",
+        var t when t == typeof(Order) =>
+            """{"Id":1000001,"Paid":false,"Reference":"REF-1","Customer":""" +
+            """{"Name":"Customer 1","Address":{"Street":"1 High Street","City":"London","PostalCode":"N1 1"}}""" +
+            ""","Tags":["priority","export","tag-1"],"Lines":[""" +
+            """{"Sku":"SKU-1-1","Quantity":1,"Price":12.5,"Weight":null},""" +
+            """{"Sku":"SKU-1-2","Quantity":2,"Price":25.0,"Weight":0.5},""" +
+            """{"Sku":"SKU-1-3","Quantity":3,"Price":37.5,"Weight":0.75}]}""",
+        _ => throw new NotSupportedException($"There is no JSON text of type '{typeof(T)}'."),
+    };
+
     private static Order CreateOrder(int id)
     {
         var suffix = id.ToString(CultureInfo.InvariantCulture);

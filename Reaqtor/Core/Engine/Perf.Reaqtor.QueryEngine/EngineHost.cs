@@ -47,14 +47,14 @@ internal sealed class EngineHost : IDisposable
     /// <summary>
     /// Creates an engine without any definitions, as a host does before recovery.
     /// </summary>
-    public CheckpointingQueryEngine CreateEmptyEngine(bool templatize = false, ICompiledDelegateCache delegateCache = null)
+    public CheckpointingQueryEngine CreateEmptyEngine(bool templatize = false, ICompiledDelegateCache delegateCache = null, InMemoryKeyValueStore transactionLog = null)
     {
         var engine = new CheckpointingQueryEngine(
             s_engineUri,
             new NoServiceResolver(),
             _logicalScheduler.CreateChildScheduler(),
             new EmptyMetadata(),
-            new InMemoryKeyValueStore(),
+            transactionLog ?? new InMemoryKeyValueStore(),
             SerializationPolicy.Default,
             s_conversionTargets,
             traceSource: null,
@@ -68,9 +68,9 @@ internal sealed class EngineHost : IDisposable
     /// <summary>
     /// Creates an engine that has the definitions used by <see cref="Queries"/>.
     /// </summary>
-    public async Task<CheckpointingQueryEngine> CreateEngineAsync(bool templatize = false, ICompiledDelegateCache delegateCache = null)
+    public async Task<CheckpointingQueryEngine> CreateEngineAsync(bool templatize = false, ICompiledDelegateCache delegateCache = null, InMemoryKeyValueStore transactionLog = null)
     {
-        var engine = CreateEmptyEngine(templatize: false, delegateCache);
+        var engine = CreateEmptyEngine(templatize: false, delegateCache, transactionLog);
         var service = engine.ServiceProvider;
 
         await DefineObservableAsync<Func<Tuple<string>, ISubscribable<T>>>(Queries.SynchronousSource, t => new SynchronousSource<T>(t.Item1)).ConfigureAwait(false);
