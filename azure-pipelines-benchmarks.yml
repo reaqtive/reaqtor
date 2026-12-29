@@ -15,7 +15,7 @@
 #   3. Rename the pipeline to "reaqtor-benchmarks". The schedule starts when the file is on main.
 #
 # Duration: a default job takes about 30 to 75 seconds for each case and runtime, depending on how noisy the
-# machine is, and the generated build takes a few minutes for each runtime. The largest project has 55
+# machine is, and the generated build takes a few minutes for each runtime. The largest project has 65
 # cases, so with two runtimes a job should take one to three hours. A hosted agent stops any job after six
 # hours.
 
