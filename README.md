@@ -29,6 +29,13 @@ dotnet build All.slnx
 
 Alternatively, you can open `All.slnx` in Visual Studio 2022 (17.13 or later) or JetBrains Rider (2024.3 or later) — versions that support the XML-based `.slnx` solution format — and build it in the usual way.
 
+If you cloned this repo on Windows before it moved to LF line endings, the build can fail with `IDE0055` errors in files that you did not change. To fix this, commit your work first, because these commands discard uncommitted changes, and then run:
+
+```
+git rm -rq --cached .
+git reset --hard
+```
+
 ### Running Example Notebooks
 
 Many of the examples in the documentation in this repository take the form of notebooks, to make the examples interactively runnable. Since Reaqtor is a .NET technology, these notebooks contain C#, so you'll need a Jupyter notebook editor with support for a .NET kernel. For example, you use Visual Studio Code with the .NET Interactive Notebooks extension. You can install Visual Studio Code from https://code.visualstudio.com/ and then you can install the free [.NET Interactive Notebook](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.dotnet-interactive-vscode) extension from the VS Code marketplace.

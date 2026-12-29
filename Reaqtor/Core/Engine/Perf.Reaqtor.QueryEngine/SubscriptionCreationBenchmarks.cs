@@ -21,15 +21,21 @@
 // Creation goes through the engine's service provider, as in a host, so it includes writing the operation to
 // the transaction log (in an in-memory store). It does not include work in a client library.
 //
+// The setup takes a checkpoint after it creates the existing subscriptions, which removes them from the
+// transaction log. A host that takes regular checkpoints has a short log too. Without this, the log would grow
+// with ExistingSubscriptions, and the comparison would include the cost of a large log.
+//
 // Each invocation creates a batch, and the iteration cleanup deletes it. So the number of subscriptions
 // during an iteration goes from ExistingSubscriptions to that number plus the batch size.
 //
 
 using System.Linq.Expressions;
+using System.Xml.Linq;
 
 using BenchmarkDotNet.Attributes;
 
 using Reaqtor.QueryEngine;
+using Reaqtor.QueryEngine.KeyValueStore.InMemory;
 
 namespace Perf.Reaqtor.QueryEngine;
 
@@ -39,6 +45,7 @@ public class SubscriptionCreationBenchmarks
     private const int BatchSize = 100;
 
     private readonly SimpleCompiledDelegateCache _cache = new();
+    private readonly InMemoryKeyValueStore _transactionLog = new();
     private EngineHost _host;
     private CheckpointingQueryEngine _engine;
     private Query[] _batch;
@@ -56,12 +63,14 @@ public class SubscriptionCreationBenchmarks
 
         try
         {
-            _engine = await _host.CreateEngineAsync(Templatize, _cache).ConfigureAwait(false);
+            _engine = await _host.CreateEngineAsync(Templatize, _cache, _transactionLog).ConfigureAwait(false);
 
             foreach (var query in Queries.CreateMany("existing", ExistingSubscriptions))
             {
                 await query.CreateAsync(_engine).ConfigureAwait(false);
             }
+
+            await TruncateTransactionLogAsync().ConfigureAwait(false);
 
             _batch = Queries.CreateMany("new", BatchSize);
 
@@ -110,6 +119,24 @@ public class SubscriptionCreationBenchmarks
         }
 
         return _cache.Count;
+    }
+
+    /// <summary>
+    /// Takes a checkpoint, and checks that the existing subscriptions are no longer in the transaction log.
+    /// </summary>
+    private async Task TruncateTransactionLogAsync()
+    {
+        using (var writer = new InMemoryStateWriter(new InMemoryStateStore("setup"), CheckpointKind.Full))
+        {
+            await _engine.CheckpointAsync(writer).ConfigureAwait(false);
+        }
+
+        using var stream = new MemoryStream();
+        _transactionLog.Save(stream);
+        stream.Position = 0;
+
+        var entries = XDocument.Load(stream).Root.Elements().Count();
+        Check.Equal(true, entries < 10, $"a short transaction log after a checkpoint, with {entries} entries");
     }
 
     private async Task DeleteBatchAsync()
