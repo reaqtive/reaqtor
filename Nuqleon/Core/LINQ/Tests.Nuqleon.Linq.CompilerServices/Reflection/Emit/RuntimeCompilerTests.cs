@@ -13,6 +13,7 @@ using System.Collections.ObjectModel;
 using System.Linq.CompilerServices;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 
 namespace Tests.System.Linq.CompilerServices;
 
@@ -795,6 +796,49 @@ public class RuntimeCompilerTests
         var ex2 = Assert.ThrowsExactly<ArgumentNullException>(() => new CustomAttributeDeclaration(typeof(FooAttribute), default(ReadOnlyCollection<object>)));
         Assert.AreEqual("arguments", ex2.ParamName);
         Assert.ThrowsExactly<InvalidOperationException>(() => new CustomAttributeDeclaration(typeof(Bar), new List<object>().AsReadOnly()));
+    }
+
+    #endregion
+
+    #region Custom attribute data
+
+    [TestMethod]
+    public void GeneratedTypes_AttributeDataCanBeRead()
+    {
+        var properties = new[] { new KeyValuePair<string, Type>("Name", typeof(string)), new KeyValuePair<string, Type>("Age", typeof(int)) };
+
+        foreach (var type in new[]
+        {
+            RuntimeCompiler.CreateAnonymousType(properties),
+            RuntimeCompiler.CreateClosureType(properties),
+            RuntimeCompiler.CreateRecordType(properties, valueEquality: true),
+        })
+        {
+            // NB: Unlike IsDefined, this decodes the attribute data, which fails if it is malformed.
+            var attribute = type.GetCustomAttributesData().Single(a => a.AttributeType == typeof(CompilerGeneratedAttribute));
+
+            Assert.IsEmpty(attribute.ConstructorArguments);
+            Assert.IsEmpty(attribute.NamedArguments);
+        }
+    }
+
+    [TestMethod]
+    public void GeneratedTypes_SystemTextJson()
+    {
+        var properties = new[] { new KeyValuePair<string, Type>("Name", typeof(string)), new KeyValuePair<string, Type>("Age", typeof(int)) };
+
+        const string json = """{"Name":"Bart","Age":21}""";
+
+        foreach (var type in new[]
+        {
+            RuntimeCompiler.CreateAnonymousType(properties),
+            RuntimeCompiler.CreateRecordType(properties, valueEquality: true),
+        })
+        {
+            var value = JsonSerializer.Deserialize(json, type);
+
+            Assert.AreEqual(json, JsonSerializer.Serialize(value, type));
+        }
     }
 
     #endregion
