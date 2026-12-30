@@ -56,6 +56,7 @@
     <Project Path="Expressions/Reaqtor.Expressions.Model/Reaqtor.Expressions.Model.csproj" />
   </Folder>
   <Folder Name="/src/Hosting/">
+    <Project Path="Hosting/Perf.Reaqtor.Hosting.Shared/Perf.Reaqtor.Hosting.Shared.csproj" />
     <Project Path="Hosting/Reaqtor.Hosting.Service/Reaqtor.Hosting.Service.csproj" />
     <Project Path="Hosting/Reaqtor.Hosting.Shared/Reaqtor.Hosting.Shared.csproj" />
   </Folder>
