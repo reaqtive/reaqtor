@@ -1,4 +1,10 @@
-﻿apiRules:
+apiRules:
 - exclude:
     uidRegex: ^System\.Object
     type: Type
+# docfx leaves out these types by default, but some are needed to host a query engine.
+- include:
+    hasAttribute:
+      uid: System.ComponentModel.EditorBrowsableAttribute
+      ctorArguments:
+      - System.ComponentModel.EditorBrowsableState.Never

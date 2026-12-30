@@ -1,0 +1,76 @@
+/* Reaqtive branding on top of the "modern" docfx template, which is based on Bootstrap. */
+
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+
+:root {
+  --reaqtive-purple: #502c85;
+  --reaqtive-pink: #e22786;
+  --reaqtive-blue: #6381ff;
+  --bs-font-sans-serif: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+[data-bs-theme='light'] {
+  --bs-primary: var(--reaqtive-purple);
+  --bs-primary-rgb: 80, 44, 133;
+  --bs-link-color: var(--reaqtive-purple);
+  --bs-link-color-rgb: 80, 44, 133;
+  --bs-link-hover-color: #371e5c;
+  --bs-link-hover-color-rgb: 55, 30, 92;
+}
+
+/* The brand purple is too dark to read on a dark background. */
+[data-bs-theme='dark'] {
+  --bs-primary: #a9b9ff;
+  --bs-primary-rgb: 169, 185, 255;
+  --bs-link-color: #a9b9ff;
+  --bs-link-color-rgb: 169, 185, 255;
+  --bs-link-hover-color: #cbd5ff;
+  --bs-link-hover-color-rgb: 203, 213, 255;
+}
+
+body > header {
+  border-top: 4px solid;
+  border-image: linear-gradient(90deg, var(--reaqtive-purple), var(--reaqtive-pink), var(--reaqtive-blue)) 1;
+}
+
+/* The logo has the name in it. The text next to it is still there for screen readers. */
+.navbar-brand {
+  font-size: 0;
+}
+
+#logo {
+  height: 40px;
+  width: auto;
+}
+
+[data-bs-theme='dark'] #logo {
+  content: url('../images/logos/reaqtor/reversed/reaqtor-logo_vector.svg');
+}
+
+/* The three layers on the home page. */
+.layers {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  margin-top: 2rem;
+}
+
+.layers > a {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  color: var(--bs-body-color);
+  display: block;
+  padding: 1.5rem;
+  text-decoration: none;
+}
+
+.layers > a:hover,
+.layers > a:focus-visible {
+  border-color: var(--bs-primary);
+}
+
+.layers img {
+  height: auto;
+  margin-bottom: 1.5rem;
+  width: 100%;
+}
