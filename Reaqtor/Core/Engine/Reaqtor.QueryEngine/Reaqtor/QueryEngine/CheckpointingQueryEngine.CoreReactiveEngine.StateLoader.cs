@@ -10,6 +10,7 @@ using System.Globalization;
 
 using Reaqtive;
 
+using Reaqtor.Expressions;
 using Reaqtor.Metadata;
 using Reaqtor.QueryEngine.Events;
 using Reaqtor.QueryEngine.Metrics;
@@ -89,17 +90,17 @@ public partial class CheckpointingQueryEngine
 
                 trace.Recovery_LoadStarted(_engine.Parent.Uri);
 
-                LoadDefinitions<OtherDefinitionEntity>(Category.Templates, ReactiveEntityKind.Other, template =>
+                LoadDefinitions<OtherDefinitionEntity>(Category.Other, ReactiveEntityKind.Other, other =>
                 {
-                    StateOperationTracer.Trace(trace, TraceVerb.Load, TraceNoun.Other | TraceNoun.Definition, template.Uri, () =>
+                    StateOperationTracer.Trace(trace, TraceVerb.Load, TraceNoun.Other | TraceNoun.Definition, other.Uri, () =>
                     {
-                        Add(_engine.Registry.Other, template);
+                        Add(_engine.Registry.Other, other);
 
                         // TODO: add more phasing so we can populate the shadow registry first, check consistency, define/create, check more consistency, start
-                        Add(_registry.Other, template);
-                        template.AdvanceState(TransactionState.Active);
+                        Add(_registry.Other, other);
+                        other.AdvanceState(TransactionState.Active);
                     });
-                }, onError(ReactiveEntityKind.Other), blobLogger, token);
+                }, onError(ReactiveEntityKind.Other), blobLogger, token, IsNotTemplate);
 
                 LoadDefinitions<OtherDefinitionEntity>(Category.Templates, ReactiveEntityKind.Other, template =>
                 {
@@ -248,6 +249,15 @@ public partial class CheckpointingQueryEngine
 
                 trace.Recovery_LoadCompleted(_engine.Parent.Uri, sw.ElapsedMilliseconds);
             }
+
+            /// <summary>
+            /// Checks that a key in the category of other definitions is not a template.
+            /// </summary>
+            /// <remarks>
+            /// Earlier versions recovered each template as an other definition too, so their checkpoints can have a copy
+            /// of each template in that category. The copies are not needed, and the next full checkpoint leaves them out.
+            /// </remarks>
+            private static bool IsNotTemplate(string key) => !key.StartsWith(TemplatizationHelpers.TemplateBase, StringComparison.Ordinal);
 
             private static void Add<TEntity>(IReactiveEntityCollection<string, TEntity> collection, TEntity entity)
                 where TEntity : ReactiveEntity
@@ -483,13 +493,15 @@ public partial class CheckpointingQueryEngine
             /// <param name="onError">Function to report an error.</param>
             /// <param name="blobLogger">The blob logger to write raw recovery blobs to.</param>
             /// <param name="token">Cancellation token</param>
+            /// <param name="filter">Selects the keys to load, or null to load all keys.</param>
             private void LoadDefinitions<TEntity>(
                 string category,
                 ReactiveEntityKind kind,
                 Action<TEntity> onLoading,
                 Action<string, TEntity, Exception> onError,
                 BlobLogger blobLogger,
-                CancellationToken token)
+                CancellationToken token,
+                Func<string, bool> filter = null)
                 where TEntity : ReactiveEntity
             {
                 Debug.Assert(!string.IsNullOrEmpty(category), "Category should not be null or empty.");
@@ -502,6 +514,11 @@ public partial class CheckpointingQueryEngine
                 if (!_reader.TryGetItemKeys(category, out IEnumerable<string> entities))
                 {
                     entities = [];
+                }
+
+                if (filter != null)
+                {
+                    entities = entities.Where(filter);
                 }
 
                 var total = 0;

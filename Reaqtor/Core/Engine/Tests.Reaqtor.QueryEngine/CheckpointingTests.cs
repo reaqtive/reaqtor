@@ -4820,6 +4820,139 @@ public partial class CheckpointingTests : PhysicalTimeEngineTest
 
     #endregion
 
+    #region Template and Other Definitions
+
+    private const string TemplatesCategory = "Templates";
+    private const string OtherCategory = "Other";
+
+    [TestMethod]
+    public void Checkpointing_Templates_NotSavedAsOther()
+    {
+        var store = CheckpointWithTemplate(out var templates);
+
+        Assert.IsEmpty(GetKeys(store, OtherCategory));
+
+        for (var i = 0; i < 2; i++)
+        {
+            store = RecoverAndCheckpoint(store);
+
+            CollectionAssert.IsSubsetOf(templates, GetKeys(store, TemplatesCategory));
+            Assert.IsEmpty(GetKeys(store, OtherCategory));
+        }
+    }
+
+    [TestMethod]
+    public void Checkpointing_Templates_CopiesInOtherAreDropped()
+    {
+        // Earlier versions saved a copy of each recovered template in the other category.
+        var store = CheckpointWithTemplate(out var templates);
+
+        foreach (var key in templates)
+        {
+            Assert.IsTrue(store.TryGetItem(TemplatesCategory, key, out var bytes));
+            store.AddOrUpdateItem(OtherCategory, key, bytes);
+        }
+
+        store = RecoverAndCheckpoint(store);
+
+        CollectionAssert.IsSubsetOf(templates, GetKeys(store, TemplatesCategory));
+        Assert.IsEmpty(GetKeys(store, OtherCategory));
+    }
+
+    [TestMethod]
+    public void Checkpointing_Other_RecoveredAndSaved()
+    {
+        var uri = new Uri("test://other/1");
+        var store = CheckpointWithTemplate(out var templates);
+
+        using (var stream = new MemoryStream())
+        {
+            using (var writer = new EntityWriter(stream, new SerializationPolicy(DefaultExpressionPolicy.Instance, Versioning.v3)))
+            {
+                writer.WriteHeader();
+                writer.Save(new OtherDefinitionEntity(uri, Expression.Constant(42), state: null));
+            }
+
+            store.AddOrUpdateItem(OtherCategory, uri.ToCanonicalString(), stream.ToArray());
+        }
+
+        store = RecoverAndCheckpoint(store);
+
+        CollectionAssert.IsSubsetOf(templates, GetKeys(store, TemplatesCategory));
+        CollectionAssert.AreEquivalent(new[] { uri.ToCanonicalString() }, GetKeys(store, OtherCategory));
+    }
+
+    [TestMethod]
+    public void Checkpointing_Templates_LoadFailureReportedOnce()
+    {
+        var store = CheckpointWithTemplate(out var templates);
+
+        Assert.HasCount(1, templates);
+        Assert.IsTrue(store.TryGetItem(TemplatesCategory, templates[0], out var bytes));
+        store.AddOrUpdateItem(TemplatesCategory, templates[0], [.. bytes.Take(bytes.Length / 2)]);
+
+        var qe = CreateQueryEngine();
+        var failures = 0;
+
+        qe.EntityLoadFailed += (s, e) =>
+        {
+            if (e.Uri.ToCanonicalString() == templates[0])
+            {
+                Interlocked.Increment(ref failures);
+            }
+
+            e.Handled = true;
+        };
+
+        Recover(qe, store);
+        RemoveQueryEngine(qe);
+
+        Assert.AreEqual(1, failures);
+    }
+
+    private InMemoryStateStore CheckpointWithTemplate(out string[] templates)
+    {
+        var qe = CreateTemplatizingQueryEngine();
+        var ctx = GetQueryEngineReactiveService(qe);
+
+        ctx.Never<int>().StartWith(1).Subscribe(ctx.GetObserver<string, int>(MockObserverUri)("v1"), new Uri("test://sub/1"), null);
+
+        var store = Checkpoint(qe);
+
+        RemoveQueryEngine(qe);
+
+        templates = GetKeys(store, TemplatesCategory);
+        Assert.IsNotEmpty(templates);
+
+        return store;
+    }
+
+    private InMemoryStateStore RecoverAndCheckpoint(InMemoryStateStore store)
+    {
+        var qe = CreateTemplatizingQueryEngine();
+
+        Recover(qe, store);
+
+        Assert.IsTrue(GetQueryEngineReactiveService(qe).Subscriptions.ContainsKey(new Uri("test://sub/1")));
+
+        var result = Checkpoint(qe);
+
+        RemoveQueryEngine(qe);
+
+        return result;
+    }
+
+    private CheckpointingQueryEngine CreateTemplatizingQueryEngine()
+    {
+        var qe = CreateQueryEngine("qe:/" + Guid.NewGuid(), GetScheduler(), serializationPolicy: new SerializationPolicy(DefaultExpressionPolicy.Instance, Versioning.v3));
+        qe.Options.TemplatizeExpressions = true;
+        return qe;
+    }
+
+    private static string[] GetKeys(InMemoryStateStore store, string category) => store.TryGetItemKeys(category, out var keys) ? [.. keys] : [];
+
+    #endregion
+
     #region Checkpoint Cancellation
 
     [TestMethod]
