@@ -1,24 +1,15 @@
-- name: Docs
-  href: /documentation/
-- name: API
-  href: index.md
-  items:
-  - name: Nuqleon
-    href: api/nuqleon/
-    homepage: nuqleon/index.md
-  - name: Reaqtive
-    href: api/reaqtive/
-    homepage: reaqtive/index.md
-  - name: Reaqtor
-    href: api/reaqtor/
-    homepage: reaqtor/index.md
-- name: Demos
-  href: /download/
-- name: Download
-  href: /download/
+- name: Reaqtor
+  href: reaqtor/
+  homepage: reaqtor/index.md
+- name: Reaqtive
+  href: reaqtive/
+  homepage: reaqtive/index.md
+- name: Nuqleon
+  href: nuqleon/
+  homepage: nuqleon/index.md
+- name: Documentation
+  href: https://reaqtive.net/documentation/
 - name: Blog
-  href: /blog/
-- name: Talks
-  href: /talks/
+  href: https://reaqtive.net/blog/
 - name: Contribute
-  href: /contribute/
+  href: https://reaqtive.net/contribute/
