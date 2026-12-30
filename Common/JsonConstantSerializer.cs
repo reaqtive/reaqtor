@@ -12,7 +12,7 @@ using Nuqleon.Json.Interop.SystemTextJson;
 
 using JsonExpression = Nuqleon.Json.Expressions.Expression;
 
-namespace Reaqtor.QueryEngine;
+namespace Reaqtor;
 
 /// <summary>
 /// Converts between values of constants in expression trees, and the JSON object model used by Bonsai.

@@ -2,15 +2,11 @@
 // The .NET Foundation licenses this file to you under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-using System.Linq.CompilerServices;
 using System.Linq.Expressions;
 using System.Linq.Expressions.Bonsai.Serialization;
-using System.Reflection;
-
-using Newtonsoft.Json;
+using System.Memory;
 
 using Nuqleon.DataModel.Serialization.Json;
-using Nuqleon.Json.Interop.Newtonsoft;
 
 using JsonExpression = Nuqleon.Json.Expressions.Expression;
 
@@ -20,22 +16,22 @@ namespace Reaqtor.Hosting.Shared.Serialization;
 /// Helper class to serialize and deserialize expressions and data model-
 /// compliant objects.
 /// </summary>
+/// <remarks>
+/// Creating a data serializer is expensive, because it builds metadata for each type it uses. Data serializers are
+/// therefore kept for reuse. Expression serializers have state, such as the types of an expression, so each call to
+/// serialize or deserialize an object uses a new one.
+/// </remarks>
 public class SerializationHelpers
 {
     /// <summary>
-    /// Resource pool for JSON expression readers and writers.
+    /// Pool of data serializers without data converters, shared by all instances.
     /// </summary>
-    private static readonly JsonInteropResourcePool s_pool = new();
+    private static readonly ObjectPool<Session> s_sessions = CreateSessionPool([]);
 
     /// <summary>
-    /// The method definition used to serialize data.
+    /// Pool of data serializers that use the data converters of this instance.
     /// </summary>
-    private readonly MethodInfo _serializeToMethod;
-
-    /// <summary>
-    /// The method definition used to deserialize data.
-    /// </summary>
-    private readonly MethodInfo _deserializeFromMethod;
+    private readonly ObjectPool<Session> _sessions;
 
     /// <summary>
     /// The data converters to use while deserializing.
@@ -59,8 +55,7 @@ public class SerializationHelpers
     public SerializationHelpers(DataConverter[] dataConverters)
     {
         _dataConverters = dataConverters;
-        _serializeToMethod = ((MethodInfo)ReflectionHelpers.InfoOf((JsonDataSerializer j) => j.SerializeTo(default(object), default(JsonWriter)))).GetGenericMethodDefinition();
-        _deserializeFromMethod = ((MethodInfo)ReflectionHelpers.InfoOf((JsonDataSerializer j) => j.DeserializeFrom<object>(default(JsonReader)))).GetGenericMethodDefinition();
+        _sessions = dataConverters is null or { Length: 0 } ? s_sessions : CreateSessionPool(dataConverters);
     }
 
     /// <summary>
@@ -75,7 +70,16 @@ public class SerializationHelpers
     {
         ArgumentNullException.ThrowIfNull(stream);
 
-        CreateDataSerializer().Serialize<T>(value, stream);
+        var session = Enter();
+
+        try
+        {
+            session.DataSerializer.Serialize<T>(value, stream);
+        }
+        finally
+        {
+            Exit(session);
+        }
     }
 
     /// <summary>
@@ -99,57 +103,97 @@ public class SerializationHelpers
     {
         ArgumentNullException.ThrowIfNull(stream);
 
-        return CreateDataSerializer().Deserialize<T>(stream);
+        var session = Enter();
+
+        try
+        {
+            return session.DataSerializer.Deserialize<T>(stream);
+        }
+        finally
+        {
+            Exit(session);
+        }
     }
 
     /// <summary>
     /// Creates an expression serializer.
     /// </summary>
     /// <returns>An expression serializer.</returns>
+    /// <remarks>
+    /// This gets called for each call to serialize or deserialize an object.
+    /// </remarks>
     protected virtual IExpressionSerializer CreateExpressionSerializer()
     {
         return new SerializationHelpersExpressionSerializer(this);
     }
 
-    private JsonDataSerializer CreateDataSerializer(IExpressionSerializer expressionSerializer)
-    {
-        var dataSerializer = (JsonDataSerializer)DataSerializer.Create(expressionSerializer, _dataConverters);
+    private static ObjectPool<Session> CreateSessionPool(DataConverter[] dataConverters) => new(() => new Session(dataConverters));
 
-        if (expressionSerializer is SerializationHelpersExpressionSerializer helpersExpressionSerializer)
+    private Session Enter()
+    {
+        var expressionSerializer = CreateExpressionSerializer();
+
+        ArgumentNullException.ThrowIfNull(expressionSerializer);
+
+        var session = _sessions.Allocate();
+
+        session.Enter(expressionSerializer);
+
+        return session;
+    }
+
+    private void Exit(Session session)
+    {
+        session.Exit();
+
+        _sessions.Free(session);
+    }
+
+    /// <summary>
+    /// A data serializer, and the expression serializer of the call that uses it. Only one call at a time uses a session.
+    /// </summary>
+    private sealed class Session : IExpressionSerializer
+    {
+        private IExpressionSerializer _expressionSerializer;
+        private JsonDataSerializer _previousDataSerializer;
+
+        public Session(DataConverter[] dataConverters)
         {
-            helpersExpressionSerializer.DataSerializer = dataSerializer;
+            DataSerializer = new JsonDataSerializer(this, includePrivate: false, dataConverters);
         }
 
-        return dataSerializer;
-    }
+        public JsonDataSerializer DataSerializer { get; }
 
-    private JsonExpression Serialize(JsonDataSerializer serializer, object value, Type type)
-    {
-        using var jsonWriter = new JsonExpressionWriter(s_pool);
+        public void Enter(IExpressionSerializer expressionSerializer)
+        {
+            _expressionSerializer = expressionSerializer;
 
-        // PERF: Consider adding early-bound helpers and runtime compiled dispatchers.
+            if (expressionSerializer is SerializationHelpersExpressionSerializer helpersExpressionSerializer)
+            {
+                _previousDataSerializer = helpersExpressionSerializer.DataSerializer;
+                helpersExpressionSerializer.DataSerializer = DataSerializer;
+            }
+        }
 
-        var method = _serializeToMethod.MakeGenericMethod(type);
-        method.Invoke(serializer, [value, jsonWriter]);
+        public void Exit()
+        {
+            // NB: The expression serializer can outlive the call, so it should not keep using the data serializer.
+            if (_expressionSerializer is SerializationHelpersExpressionSerializer helpersExpressionSerializer)
+            {
+                helpersExpressionSerializer.DataSerializer = _previousDataSerializer;
+            }
 
-        return jsonWriter.Expression;
-    }
+            _expressionSerializer = null;
+            _previousDataSerializer = null;
+        }
 
-    private object Deserialize(JsonDataSerializer serializer, JsonExpression value, Type type)
-    {
-        using var jsonReader = new JsonExpressionReader(value, s_pool);
+        ExpressionSlim IExpressionSerializer.Lift(Expression expression) => _expressionSerializer.Lift(expression);
 
-        // PERF: Consider adding early-bound helpers and runtime compiled dispatchers.
+        Expression IExpressionSerializer.Reduce(ExpressionSlim expression) => _expressionSerializer.Reduce(expression);
 
-        var method = _deserializeFromMethod.MakeGenericMethod(type);
-        var res = method.Invoke(serializer, [jsonReader]);
+        string IExpressionSerializer.Serialize(ExpressionSlim expression) => _expressionSerializer.Serialize(expression);
 
-        return res;
-    }
-
-    private JsonDataSerializer CreateDataSerializer()
-    {
-        return CreateDataSerializer(CreateExpressionSerializer());
+        ExpressionSlim IExpressionSerializer.Deserialize(string expression) => _expressionSerializer.Deserialize(expression);
     }
 
     /// <summary>
@@ -229,7 +273,7 @@ public class SerializationHelpers
         protected sealed override Func<JsonExpression, object> GetConstantDeserializer(Type type)
         {
             EnsureSerializer();
-            return s => _parent.Deserialize(DataSerializer, s, type);
+            return json => JsonConstantSerializer.Deserialize(DataSerializer, json, type);
         }
 
         /// <summary>
@@ -240,12 +284,12 @@ public class SerializationHelpers
         protected sealed override Func<object, JsonExpression> GetConstantSerializer(Type type)
         {
             EnsureSerializer();
-            return o => _parent.Serialize(DataSerializer, o, type);
+            return value => JsonConstantSerializer.Serialize(DataSerializer, value);
         }
 
         private void EnsureSerializer()
         {
-            DataSerializer ??= _parent.CreateDataSerializer(this);
+            DataSerializer ??= new JsonDataSerializer(this, includePrivate: false, _parent._dataConverters);
         }
     }
 }
