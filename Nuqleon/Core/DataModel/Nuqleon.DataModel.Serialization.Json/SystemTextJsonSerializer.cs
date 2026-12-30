@@ -15,14 +15,14 @@ namespace Nuqleon.DataModel.Serialization.Json;
 /// Implementation of the data serializer on top of System.Text.Json.
 /// </summary>
 /// <remarks>
-/// Query engine checkpoints contain the output of the data serializer, so the settings and converters used here
-/// reproduce the text written by the implementation on top of Newtonsoft.Json, and read what it wrote.
+/// Query engine checkpoints contain the output of the data serializer, and older ones were written using Newtonsoft.Json.
+/// The settings and converters used here read that text, and write the same text apart from some escape sequences.
 /// </remarks>
 internal sealed class SystemTextJsonSerializer
 {
     /// <summary>
-    /// The maximum nesting depth, for reading and writing. This is the limit of the Newtonsoft.Json implementation for
-    /// reading, so anything that gets written can be read by both implementations.
+    /// The maximum nesting depth, for reading and writing. Older versions have the same
+    /// limit for reading, so they can read anything that gets written.
     /// </summary>
     private const int MaxDepth = 64;
 
@@ -83,7 +83,7 @@ internal sealed class SystemTextJsonSerializer
 
     public void Serialize<T>(T value, Stream stream)
     {
-        // NB: This matches StreamWriter. Values in a checkpoint follow other data, so they have no byte order mark.
+        // NB: The byte order mark is part of the format. Values in a checkpoint follow other data, so they have no byte order mark.
         if (!stream.CanSeek || stream.Position == 0)
         {
             stream.Write(Encoding.UTF8.Preamble);

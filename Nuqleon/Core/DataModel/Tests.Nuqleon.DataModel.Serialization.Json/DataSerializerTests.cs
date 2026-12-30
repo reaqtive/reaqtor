@@ -13,7 +13,6 @@ using System.Linq.Expressions;
 using System.Linq.Expressions.Bonsai.Serialization;
 using System.Reflection;
 
-using Newtonsoft.Json;
 
 using Nuqleon.DataModel.Serialization.Json;
 
@@ -109,15 +108,6 @@ public partial class DataSerializerTests
     }
 
     /// <summary>
-    /// Tests garbage stream to serializer deserialize method.
-    /// </summary>
-    [TestMethod]
-    public void DataSerialize_Deserialize_Bad_JsonReader()
-    {
-        Assert.ThrowsExactly<DataSerializerException>(() => (_jsonSerializer as JsonDataSerializer)?.DeserializeFrom<int>(new JsonTextReader(new StringReader("!@#%"))));
-    }
-
-    /// <summary>
     /// Tests cyclic object passed to to serializer serialize method.
     /// </summary>
     [TestMethod]
@@ -133,15 +123,6 @@ public partial class DataSerializerTests
     public void DataSerialize_Serialize_Cylic_TextWriter()
     {
         Assert.ThrowsExactly<DataSerializerException>(() => (_jsonSerializer as JsonDataSerializer)?.SerializeTo(new Cycle(), new StringWriter()));
-    }
-
-    /// <summary>
-    /// Tests cyclic object passed to to serializer serialize method.
-    /// </summary>
-    [TestMethod]
-    public void DataSerialize_Serialize_Cylic_JsonWriter()
-    {
-        Assert.ThrowsExactly<DataSerializerException>(() => (_jsonSerializer as JsonDataSerializer)?.SerializeTo(new Cycle(), new JsonTextWriter(new StringWriter())));
     }
 
     /// <summary>

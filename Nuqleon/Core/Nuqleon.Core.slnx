@@ -27,7 +27,6 @@
     <Project Path="DataModel/Tests.Nuqleon.DataModel.CompilerServices/Tests.Nuqleon.DataModel.CompilerServices.csproj" />
     <Project Path="DataModel/Tests.Nuqleon.DataModel.Serialization.Binary/Tests.Nuqleon.DataModel.Serialization.Binary.csproj" />
     <Project Path="DataModel/Tests.Nuqleon.DataModel.Serialization.Json/Tests.Nuqleon.DataModel.Serialization.Json.csproj" />
-    <Project Path="DataModel/Tests.Nuqleon.DataModel.Serialization.Json.SystemTextJson/Tests.Nuqleon.DataModel.Serialization.Json.SystemTextJson.csproj" />
     <Project Path="DataModel/Tests.Nuqleon.DataModel/Tests.Nuqleon.DataModel.csproj" />
   </Folder>
   <Folder Name="/JSON/" />

@@ -189,8 +189,8 @@ internal sealed class MappingContractModifier(bool includePrivate)
     }
 
     /// <summary>
-    /// Throws if instances of the specified type would be written as an empty object, where the implementation using
-    /// Newtonsoft.Json writes the data in the object using other means than its fields and properties.
+    /// Throws if instances of the specified type would be written as an empty object, because their data is not in fields
+    /// and properties with a mapping attribute.
     /// </summary>
     private static void ThrowIfDataWouldBeLost(Type type, bool hasMappings)
     {
@@ -208,7 +208,8 @@ internal sealed class MappingContractModifier(bool includePrivate)
     }
 
     /// <summary>
-    /// Throws if the specified type is part of the object model of Newtonsoft.Json, which looks like a collection.
+    /// Throws if the specified type is part of the object model of Newtonsoft.Json. These types look like collections, so
+    /// they would be written as something else than the JSON they represent.
     /// </summary>
     private static void ThrowIfJsonToken(Type type)
     {

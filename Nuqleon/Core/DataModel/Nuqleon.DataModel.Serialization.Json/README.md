@@ -33,7 +33,7 @@ public interface IExpressionSerializer
 
 The `Lift` and `Reduce` methods support conversion between `Expression` and `ExpressionSlim` because Bonsai serialization is only supported on `ExpressionSlim` instances. Because the interface is defined in the Bonsai assembly and a textual format is used, the `Serialize` and `Deserialize` methods operate on `string` values.
 
-Additionally, during creation of serializers, custom `DataConverter`s can be registered as well. Under the hood, the serializer uses Newtonsoft JSON. Once a serializer is created, serialization and deserialization operations are straightforward through the `Serialize<T>` and `Deserialize<T>` methods:
+Additionally, during creation of serializers, custom `DataConverter`s can be registered as well. Under the hood, the serializer uses `System.Text.Json`. Once a serializer is created, serialization and deserialization operations are straightforward through the `Serialize<T>` and `Deserialize<T>` methods:
 
 ```csharp
 var ser = DataSerializer.Create();
@@ -49,20 +49,29 @@ var persoon = ser.Deserialize<Persoon>(ms);
 
 where `Person` and `Persoon` (in Dutch) are structurally compatible types (with the same values for `Mapping` attributes on properties).
 
-## System.Text.Json
+The `JsonDataSerializer` class also has `SerializeTo` and `DeserializeFrom` methods. They support `TextWriter` and `TextReader`, and `Utf8JsonWriter` and `Utf8JsonReader` for use with `System.Text.Json`.
 
-The library also has an implementation that uses `System.Text.Json`, which will replace the one that uses Newtonsoft JSON. It is off by default. To try it, turn on this switch before creating a serializer:
+## Moving from the Newtonsoft-based serializer
 
-```csharp
-AppContext.SetSwitch("Nuqleon.DataModel.Serialization.Json.UseSystemTextJson", true);
-```
+Older versions of this library used Newtonsoft JSON. This version reads the JSON for data model types that older versions wrote. Older versions can also read what this version writes. The only difference in the text is how some rare characters are escaped.
 
-Both implementations write the same JSON for data model types, apart from how some rare characters are escaped, and each can read what the other writes. These are the differences:
+These members were removed because they used types in Newtonsoft JSON:
 
-- Objects and arrays without a static type are read as `JsonObject` and `JsonArray`, rather than `JObject` and `JArray`.
+| Removed | Use instead |
+|---|---|
+| `JsonDataSerializer.SerializeTo<T>(T, JsonWriter)` | `SerializeTo<T>(T, Utf8JsonWriter)` or `SerializeTo<T>(T, TextWriter)` |
+| `JsonDataSerializer.DeserializeFrom<T>(JsonReader)` | `DeserializeFrom<T>(ref Utf8JsonReader)` or `DeserializeFrom<T>(TextReader)` |
+| `DataSerializer.Serializer` (protected) | No replacement |
+
+The protected constructors of `DataSerializer` that have parameters are obsolete, because the base class no longer uses the values.
+
+The library no longer depends on the `Newtonsoft.Json` package. If your project uses that package without a reference of its own, add one.
+
+The behavior is different in these cases:
+
+- Objects and arrays without a static type are read as `JsonObject` and `JsonArray`, rather than `JObject` and `JArray`. Writing a `JObject` or `JArray` throws `NotSupportedException`.
 - Reading is strict. Comments, trailing commas, numbers and enum names in strings, and data after the value are errors. Property names are case-sensitive.
 - If a member is declared as a class and holds an instance of a derived class, only the members of the declared class are written. A `DataConverter` for the derived class is not used either.
-- Objects nested more than 64 levels deep can't be written. The other implementation writes them, but can't read them.
+- Objects nested more than 64 levels deep can't be written. Older versions wrote them, but could not read them.
 - Exceptions and other types that use `ISerializable` are not supported.
-
-The `SerializeTo` and `DeserializeFrom` methods that take a `Utf8JsonWriter`, `Utf8JsonReader`, `JsonWriter`, or `JsonReader` always use the matching implementation.
+- The `InnerException` of a `DataSerializerException` is a `System.Text.Json.JsonException`.

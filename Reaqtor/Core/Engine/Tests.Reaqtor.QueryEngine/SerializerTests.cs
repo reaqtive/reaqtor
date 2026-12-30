@@ -45,7 +45,7 @@ public class SerializerTests
             float.MinValue,
             ushort.MaxValue,
             uint.MaxValue,
-            (ulong)long.MaxValue, // Note, Newtonsoft.Json does not support ulong values greater than this
+            (ulong)long.MaxValue,
             "\r\n\t\b\"The quick brown fox...\\\"",
             decimal.MaxValue,
             Guid.NewGuid(),
@@ -132,13 +132,11 @@ public class SerializerTests
             double.Epsilon,
             float.MaxValue,
             ulong.MaxValue,
+            0.1234567890123456789012345678M,
         })
         {
             AssertRoundtrip(Expression.Constant(o), new ExpressionEqualityComparer());
         }
-
-        // NB: Version 1 still uses Newtonsoft.Json for the JSON around the constant, which reads this as a double.
-        AssertRoundtrip(Expression.Constant(0.1234567890123456789012345678M), new ExpressionEqualityComparer(), SerializerVersioning.v2);
 
         foreach (var version in new[] { SerializerVersioning.v1, SerializerVersioning.v2 })
         {
@@ -196,13 +194,13 @@ public class SerializerTests
         var input = new Dictionary<string, object> { { "foo", 42 } };
 
         var output = Roundtrip(input, new Serializer(DefaultExpressionPolicy.Instance, SerializerVersioning.v1));
-        Assert.AreEqual((long)42, output["foo"]); // Note, Newtonsoft.Json will recover `42` as a long
+        Assert.AreEqual((long)42, output["foo"]); // Note, version 1 will recover `42` as a long
 
         output = Roundtrip(input, new Serializer(DefaultExpressionPolicy.Instance, SerializerVersioning.v2));
         Assert.AreEqual(42, output["foo"]);
 
         output = (Dictionary<string, object>)Roundtrip((object)input, new Serializer(DefaultExpressionPolicy.Instance, SerializerVersioning.v1));
-        Assert.AreEqual((long)42, output["foo"]); // Note, Newtonsoft.Json will recover `42` as a long
+        Assert.AreEqual((long)42, output["foo"]); // Note, version 1 will recover `42` as a long
 
         output = (Dictionary<string, object>)Roundtrip((object)input, new Serializer(DefaultExpressionPolicy.Instance, SerializerVersioning.v2));
         Assert.AreEqual(42, output["foo"]);
@@ -226,7 +224,7 @@ public class SerializerTests
             float.MinValue,
             ushort.MaxValue,
             uint.MaxValue,
-            (ulong)long.MaxValue, // Note, Newtonsoft.Json does not support ulong values greater than this
+            (ulong)long.MaxValue,
             "The quick brown fox...",
             decimal.MaxValue,
             Guid.NewGuid(),

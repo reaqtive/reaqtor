@@ -1,0 +1,1 @@
+v1 constant string non-ASCII => \xE6\x00\x00\x00\x00\x00\x00\x00{"Context":{"Types":[["::","System.String",0]],"Assemblies":["System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e"],"Version":"0.9.0.0"},"Expression":[":","h\xC3\xA9llo <&'> \xE2\x98\x83 \xF0\x9F\x98\x80 \xC2\xA0 \x5Cu2028",0]}

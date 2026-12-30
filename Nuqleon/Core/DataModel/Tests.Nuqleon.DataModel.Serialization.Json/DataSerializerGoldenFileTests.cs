@@ -25,39 +25,16 @@ public class DataSerializerGoldenFileTests
     private const string FileName = "DataSerializer.txt";
 
     /// <summary>
-    /// The cases for which the implementation using System.Text.Json writes something else.
+    /// The cases for which older versions, which used Newtonsoft.Json, wrote something else. Checkpoints can contain this text.
     /// </summary>
-    private const string DifferencesFileName = "DataSerializer.SystemTextJson.txt";
-
-    private static readonly bool s_isSystemTextJson =
-#if SYSTEM_TEXT_JSON
-        true;
-#else
-        false;
-#endif
+    private const string OldFileName = "DataSerializer.Old.txt";
 
     private const string Throws = "throws NotSupportedException";
 
     [TestMethod]
     public void GoldenFile_Write()
     {
-        var actual = GetCases().ToDictionary(c => c.Name, c => TryWrite(c.Write));
-
-        if (s_isSystemTextJson)
-        {
-            var golden = GoldenFile.Read(FileName);
-            var differences = GoldenFile.Read(DifferencesFileName);
-
-            foreach (var name in differences.Keys)
-            {
-                Assert.AreNotEqual(golden[name], actual[name], $"{name} is no longer different. Remove it from {DifferencesFileName}.");
-            }
-
-            GoldenFile.AssertMatches(DifferencesFileName, actual.Where(kv => differences.ContainsKey(kv.Key)));
-            actual = actual.ToDictionary(kv => kv.Key, kv => differences.ContainsKey(kv.Key) ? golden[kv.Key] : kv.Value);
-        }
-
-        GoldenFile.AssertMatches(FileName, actual);
+        GoldenFile.AssertMatches(FileName, GetCases().Select(c => KeyValuePair.Create(c.Name, TryWrite(c.Write))));
 
         static string TryWrite(Func<string> write)
         {
@@ -76,23 +53,21 @@ public class DataSerializerGoldenFileTests
     public void GoldenFile_Read()
     {
         var golden = GoldenFile.Read(FileName);
-        var differences = GoldenFile.Read(DifferencesFileName);
+        var old = GoldenFile.Read(OldFileName);
 
         foreach (var c in GetCases())
         {
             var json = golden[c.Name];
-            var other = differences.GetValueOrDefault(c.Name, json);
 
             if (c.CanRead)
             {
-                // NB: Writing the value again shows that reading did not lose anything. Both implementations have to read
-                //     what the other one writes, so nodes in a cluster can be upgraded, and rolled back, one at a time.
-                var expected = s_isSystemTextJson ? other : json;
-                Assert.AreEqual(expected, c.ReadAndWrite(json), c.Name);
+                // NB: Writing the value again shows that reading did not lose anything.
+                Assert.AreEqual(json, c.ReadAndWrite(json), c.Name);
 
-                if (other != Throws)
+                if (old.TryGetValue(c.Name, out var oldJson))
                 {
-                    Assert.AreEqual(expected, c.ReadAndWrite(other), c.Name);
+                    Assert.AreNotEqual(json, oldJson, $"{c.Name} is no longer different. Remove it from {OldFileName}.");
+                    Assert.AreEqual(json, c.ReadAndWrite(oldJson), c.Name);
                 }
             }
             else
@@ -149,34 +124,13 @@ public class DataSerializerGoldenFileTests
     [TestMethod]
     public void Read_NotWrittenBySerializer()
     {
-        // NB: The serializer does not write JSON like this. The implementation using System.Text.Json is strict.
-        AssertRead("\"42\"", 42);
-        AssertRead("/* comment */ 42", 42);
-        AssertRead("1 2", 1);
-        AssertRead("\"EnumValue2\"", EnumInt.EnumValue2);
-
-        if (s_isSystemTextJson)
-        {
-            Assert.ThrowsExactly<DataSerializerException>(() => Read<int[]>("[1,2,]"));
-            Assert.AreEqual(0, Read<Person>(/*lang=json,strict*/ """{"CONTOSO://entities/person/age":21}""").Age);
-        }
-        else
-        {
-            CollectionAssert.AreEqual(new[] { 1, 2 }, Read<int[]>("[1,2,]"));
-            Assert.AreEqual(21, Read<Person>(/*lang=json,strict*/ """{"CONTOSO://entities/person/age":21}""").Age);
-        }
-
-        static void AssertRead<T>(string json, T expected)
-        {
-            if (s_isSystemTextJson)
-            {
-                Assert.ThrowsExactly<DataSerializerException>(() => Read<T>(json), json);
-            }
-            else
-            {
-                Assert.AreEqual(expected, Read<T>(json), json);
-            }
-        }
+        // NB: Reading is strict. Older versions, which used Newtonsoft.Json, accepted these.
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<int>("\"42\""));
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<int>("/* comment */ 42"));
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<int>("1 2"));
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<int[]>("[1,2,]"));
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<EnumInt>("\"EnumValue2\""));
+        Assert.AreEqual(0, Read<Person>(/*lang=json,strict*/ """{"CONTOSO://entities/person/age":21}""").Age);
     }
 
     [TestMethod]
@@ -275,7 +229,7 @@ public class DataSerializerGoldenFileTests
         yield return Case.Create("enum byte", EnumByte.EnumValue2);
         yield return Case.Create("enum long", EnumLong.EnumValue2);
         yield return Case.Create("enum undefined", (EnumInt)13);
-        yield return Case.Create("enum ulong max", (EnumUlong)ulong.MaxValue, canRead: s_isSystemTextJson);
+        yield return Case.Create("enum ulong max", (EnumUlong)ulong.MaxValue);
 
         yield return Case.Create("byte[]", new byte[] { 0, 1, 2, 254, 255 });
         yield return Case.Create("byte[] empty", Array.Empty<byte>());
@@ -334,7 +288,7 @@ public class DataSerializerGoldenFileTests
         yield return Case.Create("entity fields first", new FieldsAndProperties { Property = 1, Field = 2 });
         yield return Case.Create("entity get-only", new GetOnly("x", 1));
         yield return Case.Create("entity runtime type", (Person)new DerivedPerson { Name = "Bart", Age = 21, Extra = 7 }, canRead: false);
-        yield return Case.Create("entity member runtime type", new PersonContainer { Person = new DerivedPerson { Name = "Bart", Age = 21, Extra = 7 } }, canRead: false);
+        yield return Case.Create("entity member runtime type", new PersonContainer { Person = new DerivedPerson { Name = "Bart", Age = 21, Extra = 7 } });
 #pragma warning disable 618 // Deprecated
         yield return Case.Create("entity private members", new PrivateMembers(1, 2), DataSerializer.Create(e => null, _ => null, includePrivate: true));
 #pragma warning restore 618
