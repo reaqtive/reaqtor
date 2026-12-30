@@ -40,6 +40,7 @@
   <Folder Name="/src/" />
   <Folder Name="/src/Core/" />
   <Folder Name="/src/Core/Client/">
+    <Project Path="Core/Client/Perf.Reaqtor.Client/Perf.Reaqtor.Client.csproj" />
     <Project Path="Core/Client/Reaqtor.Client.Core/Reaqtor.Client.Core.csproj" />
     <Project Path="Core/Client/Reaqtor.Client.Model/Reaqtor.Client.Model.csproj" />
     <Project Path="Core/Client/Reaqtor.Client/Reaqtor.Client.csproj" />
