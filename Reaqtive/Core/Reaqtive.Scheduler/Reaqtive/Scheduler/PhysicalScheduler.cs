@@ -17,9 +17,13 @@ public sealed partial class PhysicalScheduler : IDisposable, ISchedulerException
     private readonly List<Worker> _workers;
 
     /// <summary>
-    /// The lazy worker index.
+    /// The number of times that a worker was selected, used to consider each worker in turn.
     /// </summary>
-    private int _currentWorker;
+    /// <remarks>
+    /// This wraps around to zero, which is harmless because only the remainder is used. It is unsigned because the
+    /// remainder of a negative number is not a valid index. It is internal for testing.
+    /// </remarks>
+    internal uint _currentWorker;
 
     /// <summary>
     /// Flag to keep track of the disposed state of the scheduler.
@@ -158,7 +162,7 @@ public sealed partial class PhysicalScheduler : IDisposable, ISchedulerException
     {
         // AcitveTaskCount can change even during iteration, but we do not care about this too much.
         // We are just trying to avoid rebalance if possible.
-        int nextWorkerIndex = Interlocked.Increment(ref _currentWorker) % _workers.Count;
+        int nextWorkerIndex = (int)(Interlocked.Increment(ref _currentWorker) % (uint)_workers.Count);
 
         Worker lazy = _workers[nextWorkerIndex];
         foreach (var worker in _workers)
