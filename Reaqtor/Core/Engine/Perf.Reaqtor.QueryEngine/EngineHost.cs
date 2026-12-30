@@ -94,6 +94,21 @@ internal sealed class EngineHost : IDisposable
             service.DefineObservableAsync(new Uri(uri), definition, state: null, CancellationToken.None);
     }
 
+    /// <summary>
+    /// Adds the definitions used by <see cref="Queries.CreateHigherOrder"/>. They are separate, so that the other
+    /// benchmarks do not save and recover them.
+    /// </summary>
+    public static async Task DefineHigherOrderOperatorsAsync(CheckpointingQueryEngine engine)
+    {
+        await DefineAsync<Func<Tuple<IReactiveQbservable<T>, int>, IReactiveQbservable<IReactiveQbservable<T>>>>(Queries.Window, t => ReactiveQbservable.Window(t.Item1, t.Item2)).ConfigureAwait(false);
+        await DefineAsync<Func<Tuple<IReactiveQbservable<T>, Expression<Func<T, R>>>, IReactiveQbservable<IReactiveGroupedQbservable<R, T>>>>(Queries.GroupBy, t => ReactiveQbservable.GroupBy(t.Item1, t.Item2)).ConfigureAwait(false);
+        await DefineAsync<Func<Tuple<IReactiveQbservable<int>>, IReactiveQbservable<int>>>(Queries.Sum, t => ReactiveQbservable.Sum(t.Item1)).ConfigureAwait(false);
+        await DefineAsync<Func<Tuple<IReactiveQbservable<T>, Expression<Func<T, IReactiveQbservable<R>>>>, IReactiveQbservable<R>>>(Queries.SelectMany, t => ReactiveQbservable.SelectMany(t.Item1, t.Item2)).ConfigureAwait(false);
+
+        Task DefineAsync<TDelegate>(string uri, Expression<TDelegate> definition) =>
+            engine.ServiceProvider.DefineObservableAsync(new Uri(uri), definition, state: null, CancellationToken.None);
+    }
+
     public void Dispose()
     {
         _logicalScheduler.Dispose();

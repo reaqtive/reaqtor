@@ -25,6 +25,8 @@ public sealed class EventChannel<T>
 
     public static EventChannel<T> Get(string name) => s_channels.GetOrAdd(name, _ => new EventChannel<T>());
 
+    public bool HasSubscription => _observer != null;
+
     public void Publish(T value)
     {
         var observer = _observer ?? throw new InvalidOperationException("Nothing is subscribed to the channel.");

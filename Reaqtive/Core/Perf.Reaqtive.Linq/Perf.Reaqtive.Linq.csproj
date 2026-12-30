@@ -7,5 +7,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Reaqtive.Linq\Reaqtive.Linq.csproj" />
+    <ProjectReference Include="..\Reaqtive.Scheduler\Reaqtive.Scheduler.csproj" />
   </ItemGroup>
 </Project>

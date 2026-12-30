@@ -25,8 +25,15 @@ internal sealed record Query(Uri Uri, Expression Expression, EventChannel<int> C
         engine.ServiceProvider.DeleteSubscriptionAsync(Uri, CancellationToken.None);
 }
 
+/// <summary>The operator that creates the inner sequences of a query.</summary>
+public enum HigherOrderOperator
+{
+    Window,
+    GroupBy,
+}
+
 /// <summary>
-/// Creates the subscriptions that the benchmarks use. They all have this form, and pass on every event:
+/// Creates the subscriptions that the benchmarks use. Those from <see cref="Create"/> all have this form, and pass on every event:
 /// <code>source.Where(x => x != unique).Select(x => x + c1 - c2 ...).Scan(0, (sum, x) => sum + x).Subscribe(sink)</code>
 /// </summary>
 /// <remarks>
@@ -42,6 +49,17 @@ internal static class Queries
     public const string Select = "perf://operator/select";
     public const string Scan = "perf://operator/scan";
     public const string Sink = "perf://observer/sink";
+
+    public const string Window = "perf://operator/window";
+    public const string GroupBy = "perf://operator/groupby";
+    public const string SelectMany = "perf://operator/selectmany";
+    public const string Sum = "perf://operator/sum";
+
+    /// <summary>The number of groups that a query with GroupBy has.</summary>
+    public const int Groups = 10;
+
+    /// <summary>The number of events in a window. This is more than the number of events that open every group.</summary>
+    public const int WindowSize = 2 * Groups;
 
     private const string Subscribe = "rx://observable/subscribe";
 
@@ -67,6 +85,36 @@ internal static class Queries
         var projected = Invoke<IReactiveQbservable<int>>(Select, filtered, Expression.Quote(Selector(shape)));
         Expression<Func<int, int, int>> accumulator = (sum, x) => sum + x;
         var accumulated = Invoke<IReactiveQbservable<int>>(Scan, projected, Expression.Constant(0), Expression.Quote(accumulator));
+        return CreateSubscription(name, accumulated);
+    }
+
+    /// <summary>
+    /// Creates a subscription that has inner subscriptions, in one of these forms:
+    /// <code>source.Window(WindowSize).SelectMany(window => window.Sum()).Subscribe(sink)</code>
+    /// <code>source.GroupBy(x => x % Groups).SelectMany(group => group).Subscribe(sink)</code>
+    /// </summary>
+    public static Query CreateHigherOrder(string name, HigherOrderOperator @operator)
+    {
+        var events = Invoke<IReactiveQbservable<int>>(SynchronousSource, Expression.Constant(name));
+
+        if (@operator == HigherOrderOperator.Window)
+        {
+            var window = Expression.Parameter(typeof(IReactiveQbservable<int>), "window");
+            var sum = Expression.Lambda<Func<IReactiveQbservable<int>, IReactiveQbservable<int>>>(Invoke<IReactiveQbservable<int>>(Sum, window), window);
+            var windows = Invoke<IReactiveQbservable<IReactiveQbservable<int>>>(Window, events, Expression.Constant(WindowSize));
+
+            return CreateSubscription(name, Invoke<IReactiveQbservable<int>>(SelectMany, windows, Expression.Quote(sum)));
+        }
+
+        Expression<Func<int, int>> key = x => x % Groups;
+        Expression<Func<IReactiveGroupedQbservable<int, int>, IReactiveQbservable<int>>> merge = group => group;
+        var groups = Invoke<IReactiveQbservable<IReactiveGroupedQbservable<int, int>>>(GroupBy, events, Expression.Quote(key));
+
+        return CreateSubscription(name, Invoke<IReactiveQbservable<int>>(SelectMany, groups, Expression.Quote(merge)));
+    }
+
+    private static Query CreateSubscription(string name, Expression observable)
+    {
         var sink = Invoke<IReactiveQbserver<int>>(Sink, Expression.Constant(name));
 
         //
@@ -77,7 +125,7 @@ internal static class Queries
 
         return new Query(
             new Uri("perf://subscription/" + name),
-            Invoke<IReactiveQubscription>(Subscribe, accumulated, sink),
+            Invoke<IReactiveQubscription>(Subscribe, observable, sink),
             EventChannel<int>.Get(name),
             results);
     }
