@@ -40,6 +40,8 @@ public partial class CheckpointingQueryEngine
             // Steps for a checkpoint are:
             //
             // - If there are any artifacts to delete due to a GC pass, do so now in order to piggyback on the upcoming commit to the store.
+            // - Wait for the transaction log cleanup of the previous checkpoint, if it is still running. The snapshot below cannot run at the
+            //   same time, and waiting here rather than there keeps the pause short.
             // - Pause the scheduler such that state in running queries is no longer being mutated.
             //   - This is done cooperatively using YieldToken support, e.g. to have ingress observables bail out their pushing of events.
             //   - In practice, pausing takes at most a few milliseconds.
@@ -91,6 +93,8 @@ public partial class CheckpointingQueryEngine
             {
                 _garbageCollector.Sweep();
             }
+
+            await Parent._transactionLogManager.WaitForCleanupAsync(token).ConfigureAwait(false);
 
             await PauseSchedulerAsync().ConfigureAwait(false);
 
