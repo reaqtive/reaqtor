@@ -71,7 +71,7 @@ public class PayloadShapeBenchmarks
     public long CreateAndSerialize() => _operations.CreateAndSerialize();
 
     [BenchmarkCategory("Deserialize"), Benchmark(Baseline = true)]
-    public object Deserialize() => _operations.Deserialize();
+    public long Deserialize() => _operations.Deserialize();
 
     private static Operations<T> Create<T>(T value) => new(value);
 
@@ -84,7 +84,8 @@ public class PayloadShapeBenchmarks
 
         public abstract long CreateAndSerialize();
 
-        public abstract object Deserialize();
+        /// <returns>The number of bytes read. Returning the data would box an <see cref="int"/>.</returns>
+        public abstract long Deserialize();
 
         public abstract void Verify();
 
@@ -96,16 +97,19 @@ public class PayloadShapeBenchmarks
         private readonly DataSerializer _serializer = DataSerializer.Create();
         private readonly MemoryStream _output = new();
         private MemoryStream _input;
+        private T _result;
 
         public override long Serialize() => Serialize(_serializer, value);
 
         public override long CreateAndSerialize() => Serialize(DataSerializer.Create(), value);
 
-        public override object Deserialize()
+        public override long Deserialize()
         {
             _input.Position = 0;
 
-            return _serializer.Deserialize<T>(_input);
+            _result = _serializer.Deserialize<T>(_input);
+
+            return _input.Position;
         }
 
         public override void Verify()
@@ -116,7 +120,8 @@ public class PayloadShapeBenchmarks
 
             Check(_input.Length > 1, "the length of the output");
 
-            Serialize(_serializer, (T)Deserialize());
+            Deserialize();
+            Serialize(_serializer, _result);
             Check(_output.ToArray().AsSpan().SequenceEqual(expected), "the output after a round trip");
 
             CreateAndSerialize();
