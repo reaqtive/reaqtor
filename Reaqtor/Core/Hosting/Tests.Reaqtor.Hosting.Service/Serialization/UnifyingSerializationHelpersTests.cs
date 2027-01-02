@@ -154,6 +154,35 @@ public class UnifyingSerializationHelpersTests
         Assert.AreEqual(typeof(IAsyncReactiveQbservable<TypeWithEnum>), roundtrip.Type);
     }
 
+    [TestMethod]
+    public void UnifyingSerializationHelpers_TypesDoNotLeakBetweenCalls()
+    {
+        // Both types have the same structure, so clients send the same type. The service finds the type in the metadata.
+        var metadata = new MetadataMock();
+        var uri1 = new Uri("test://id/1");
+        var uri2 = new Uri("test://id/2");
+        metadata.Observables.Add(uri1, new MockObservable<TypeWithEnum>(uri1));
+        metadata.Observables.Add(uri2, new MockObservable<OtherTypeWithEnum>(uri2));
+
+        var clientSerializer = new ClientSerializationHelpers();
+        var serviceSerializer = new UnifyingSerializationHelpers(metadata);
+
+        var bonsai1 = clientSerializer.Serialize<Expression>(Expression.Parameter(typeof(IAsyncReactiveQbservable<TypeWithEnum>), uri1.ToCanonicalString()));
+        var bonsai2 = clientSerializer.Serialize<Expression>(Expression.Parameter(typeof(IAsyncReactiveQbservable<OtherTypeWithEnum>), uri2.ToCanonicalString()));
+
+        Parallel.For(0, 200, new ParallelOptions { MaxDegreeOfParallelism = 8 }, _ =>
+        {
+            Assert.AreEqual(typeof(IAsyncReactiveQbservable<TypeWithEnum>), serviceSerializer.Deserialize<Expression>(bonsai1).Type);
+            Assert.AreEqual(typeof(IAsyncReactiveQbservable<OtherTypeWithEnum>), serviceSerializer.Deserialize<Expression>(bonsai2).Type);
+        });
+    }
+
+    private sealed class OtherTypeWithEnum
+    {
+        [Mapping("test://enum")]
+        public EntityEnum Enum { get; set; }
+    }
+
     private enum EntityEnum
     {
         [Mapping("eg://x")]
