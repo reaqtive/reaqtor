@@ -45,7 +45,7 @@ internal sealed class EmptyTask(Drain drain) : BenchmarkTask
     }
 }
 
-/// <summary>Keeps a processor busy for a fixed amount of work. One instance can be scheduled many times.</summary>
+/// <summary>Keeps a processor busy for a fixed amount of work. Each instance is scheduled once at a time.</summary>
 internal sealed class CpuBoundTask(Drain drain, int iterations) : BenchmarkTask
 {
     private ulong _result;

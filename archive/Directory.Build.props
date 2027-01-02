@@ -117,4 +117,12 @@
     <Compile Include="$(MSBuildThisFileDirectory)Common\TestUtilities\AssertEx.Legacy.cs" Link="AssertEx.Legacy.cs" />
   </ItemGroup>
 
+  <!--
+    The root also injects AllocationAssert.cs. It does not compile here for the same reasons, and it uses an
+    API that .NET Framework 4.7.2 does not have. No archived test needs it.
+  -->
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <Compile Remove="$(MSBuildThisFileDirectory)..\Common\TestUtilities\AllocationAssert.cs" />
+  </ItemGroup>
+
 </Project>
