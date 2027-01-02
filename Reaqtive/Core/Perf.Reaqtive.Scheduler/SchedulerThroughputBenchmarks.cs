@@ -56,7 +56,7 @@ public class SchedulerThroughputBenchmarks
         _drain = new Drain();
         _emptyTasks = [.. Enumerable.Repeat(new EmptyTask(_drain), EmptyTaskCount)];
         _recurringTasks = [.. Enumerable.Range(0, RecurringTaskCount).Select(_ => new RecurringTask(_drain, RunsPerRecurringTask))];
-        _cpuBoundTasks = [.. Enumerable.Repeat(new CpuBoundTask(_drain, CpuBoundIterations), CpuBoundTaskCount)];
+        _cpuBoundTasks = [.. Enumerable.Range(0, CpuBoundTaskCount).Select(_ => new CpuBoundTask(_drain, CpuBoundIterations))];
         _physicalScheduler = PhysicalScheduler.Create(Workers);
 
         //
