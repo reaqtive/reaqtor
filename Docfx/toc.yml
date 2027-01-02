@@ -12,6 +12,8 @@
   - name: Reaqtor
     href: api/reaqtor/
     homepage: reaqtor/index.md
+  - name: Benchmarks
+    href: benchmarks.md
 - name: Demos
   href: /download/
 - name: Download
