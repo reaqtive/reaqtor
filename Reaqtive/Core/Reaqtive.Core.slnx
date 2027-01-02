@@ -9,6 +9,10 @@
   <Folder Name="/deps/Nuqleon/LINQ/">
     <Project Path="../../Nuqleon/Core/LINQ/Nuqleon.Linq.CompilerServices/Nuqleon.Linq.CompilerServices.csproj" />
   </Folder>
+  <Folder Name="/perf/">
+    <Project Path="Perf.Reaqtive.Linq/Perf.Reaqtive.Linq.csproj" />
+    <Project Path="Perf.Reaqtive.Scheduler/Perf.Reaqtive.Scheduler.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="Reaqtive.Core/Reaqtive.Core.csproj" />
     <Project Path="Reaqtive.Interfaces/Reaqtive.Interfaces.csproj" />
