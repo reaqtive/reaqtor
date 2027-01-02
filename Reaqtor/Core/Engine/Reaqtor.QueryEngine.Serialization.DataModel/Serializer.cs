@@ -10,10 +10,7 @@ using System.Linq.Expressions.Bonsai.Serialization;
 using System.Reflection;
 using System.Text;
 
-using Newtonsoft.Json;
-
 using Nuqleon.DataModel.Serialization.Json;
-using Nuqleon.Json.Interop.Newtonsoft;
 
 using Reaqtive;
 using Reaqtive.Expressions;
@@ -34,11 +31,6 @@ namespace Reaqtor.QueryEngine;
 /// </summary>
 internal sealed class Serializer : BonsaiExpressionSerializer, ISerializer, IDisposable
 {
-    /// <summary>
-    /// Resource pool for JSON expression readers and writers.
-    /// </summary>
-    private static readonly JsonInteropResourcePool s_pool = new();
-
     /// <summary>
     /// Hash set of other binary serializable types.
     /// </summary>
@@ -88,32 +80,6 @@ internal sealed class Serializer : BonsaiExpressionSerializer, ISerializer, IDis
     };
 
     /// <summary>
-    /// Early-bound data serializers.
-    /// </summary>
-    private static readonly Dictionary<Type, Func<JsonDataSerializer, Action<object, JsonWriter>>> s_dataSerializers = new()
-    {
-        { typeof(sbyte),          serializer => (value, writer) => serializer.SerializeTo(         (sbyte)value, writer) },
-        { typeof(byte),           serializer => (value, writer) => serializer.SerializeTo(          (byte)value, writer) },
-        { typeof(short),          serializer => (value, writer) => serializer.SerializeTo(         (short)value, writer) },
-        { typeof(ushort),         serializer => (value, writer) => serializer.SerializeTo(        (ushort)value, writer) },
-        { typeof(int),            serializer => (value, writer) => serializer.SerializeTo(           (int)value, writer) },
-        { typeof(uint),           serializer => (value, writer) => serializer.SerializeTo(          (uint)value, writer) },
-        { typeof(long),           serializer => (value, writer) => serializer.SerializeTo(          (long)value, writer) },
-        { typeof(ulong),          serializer => (value, writer) => serializer.SerializeTo(         (ulong)value, writer) },
-        { typeof(float),          serializer => (value, writer) => serializer.SerializeTo(         (float)value, writer) },
-        { typeof(double),         serializer => (value, writer) => serializer.SerializeTo(        (double)value, writer) },
-        { typeof(decimal),        serializer => (value, writer) => serializer.SerializeTo(       (decimal)value, writer) },
-        { typeof(bool),           serializer => (value, writer) => serializer.SerializeTo(          (bool)value, writer) },
-        { typeof(char),           serializer => (value, writer) => serializer.SerializeTo(          (char)value, writer) },
-        { typeof(string),         serializer => (value, writer) => serializer.SerializeTo(        (string)value, writer) },
-        { typeof(DateTime),       serializer => (value, writer) => serializer.SerializeTo(      (DateTime)value, writer) },
-        { typeof(DateTimeOffset), serializer => (value, writer) => serializer.SerializeTo((DateTimeOffset)value, writer) },
-        { typeof(TimeSpan),       serializer => (value, writer) => serializer.SerializeTo(      (TimeSpan)value, writer) },
-        { typeof(Guid),           serializer => (value, writer) => serializer.SerializeTo(          (Guid)value, writer) },
-        { typeof(Uri),            serializer => (value, writer) => serializer.SerializeTo(           (Uri)value, writer) },
-    };
-
-    /// <summary>
     /// Early-bound deserializers.
     /// </summary>
     private static readonly Dictionary<Type, Func<Serializer, Stream, object>> s_deserializers = new()
@@ -139,32 +105,6 @@ internal sealed class Serializer : BonsaiExpressionSerializer, ISerializer, IDis
         { typeof(Uri),            (serializer, stream) => serializer.DeserializeCore<           Uri>(stream) },
     };
 
-    /// <summary>
-    /// Early-bound data deserializers.
-    /// </summary>
-    private static readonly Dictionary<Type, Func<JsonDataSerializer, Func<JsonReader, object>>> s_dataDeserializers = new()
-    {
-        { typeof(sbyte),          serializer => reader => serializer.DeserializeFrom<         sbyte>(reader) },
-        { typeof(byte),           serializer => reader => serializer.DeserializeFrom<          byte>(reader) },
-        { typeof(short),          serializer => reader => serializer.DeserializeFrom<         short>(reader) },
-        { typeof(ushort),         serializer => reader => serializer.DeserializeFrom<        ushort>(reader) },
-        { typeof(int),            serializer => reader => serializer.DeserializeFrom<           int>(reader) },
-        { typeof(uint),           serializer => reader => serializer.DeserializeFrom<          uint>(reader) },
-        { typeof(long),           serializer => reader => serializer.DeserializeFrom<          long>(reader) },
-        { typeof(ulong),          serializer => reader => serializer.DeserializeFrom<         ulong>(reader) },
-        { typeof(float),          serializer => reader => serializer.DeserializeFrom<         float>(reader) },
-        { typeof(double),         serializer => reader => serializer.DeserializeFrom<        double>(reader) },
-        { typeof(decimal),        serializer => reader => serializer.DeserializeFrom<       decimal>(reader) },
-        { typeof(bool),           serializer => reader => serializer.DeserializeFrom<          bool>(reader) },
-        { typeof(char),           serializer => reader => serializer.DeserializeFrom<          char>(reader) },
-        { typeof(string),         serializer => reader => serializer.DeserializeFrom<        string>(reader) },
-        { typeof(DateTime),       serializer => reader => serializer.DeserializeFrom<      DateTime>(reader) },
-        { typeof(DateTimeOffset), serializer => reader => serializer.DeserializeFrom<DateTimeOffset>(reader) },
-        { typeof(TimeSpan),       serializer => reader => serializer.DeserializeFrom<      TimeSpan>(reader) },
-        { typeof(Guid),           serializer => reader => serializer.DeserializeFrom<          Guid>(reader) },
-        { typeof(Uri),            serializer => reader => serializer.DeserializeFrom<           Uri>(reader) },
-    };
-
 #pragma warning restore format
 
     /// <summary>
@@ -186,16 +126,6 @@ internal sealed class Serializer : BonsaiExpressionSerializer, ISerializer, IDis
     /// Serialize{T} generic method.
     /// </summary>
     private static readonly MethodInfo s_serialize = ((MethodInfo)ReflectionHelpers.InfoOf((Serializer s) => s.Serialize(default(object), null))).GetGenericMethodDefinition();
-
-    /// <summary>
-    /// DeserializeFrom{T} generic method.
-    /// </summary>
-    private static readonly MethodInfo s_jsonDeserializeFrom = ((MethodInfo)ReflectionHelpers.InfoOf((JsonDataSerializer s) => s.DeserializeFrom<object>(default(JsonReader)))).GetGenericMethodDefinition();
-
-    /// <summary>
-    /// SerializeTo{T} generic method.
-    /// </summary>
-    private static readonly MethodInfo s_jsonSerializeTo = ((MethodInfo)ReflectionHelpers.InfoOf((JsonDataSerializer s) => s.SerializeTo(default(object), default(JsonWriter)))).GetGenericMethodDefinition();
 
     /// <summary>
     /// The version of the Bonsai serialization format to use.
@@ -631,51 +561,7 @@ internal sealed class Serializer : BonsaiExpressionSerializer, ISerializer, IDis
     {
         ArgumentNullException.ThrowIfNull(type);
 
-        var serialize = default(Action<object, JsonWriter>);
-
-        if (s_dataSerializers.TryGetValue(type, out var serializeFactory))
-        {
-            serialize = serializeFactory(_jsonSerializer);
-        }
-        else
-        {
-            var method = s_jsonSerializeTo.MakeGenericMethod([type]);
-
-            var objParam = Expression.Parameter(typeof(object));
-            var writerParam = Expression.Parameter(typeof(JsonWriter));
-
-            var serializeExpr =
-                Expression.Lambda<Action<object, JsonWriter>>(
-                    Expression.Call(
-                        Expression.Constant(_jsonSerializer, typeof(JsonDataSerializer)),
-                        method,
-                        Expression.Convert(
-                            objParam,
-                            type
-                        ),
-                        writerParam
-                    ),
-                    objParam, writerParam
-                );
-
-            serialize = serializeExpr.Compile();
-        }
-
-        return obj => SerializeJsonHook(obj, serialize);
-    }
-
-    /// <summary>
-    /// Serialization hook.
-    /// </summary>
-    /// <param name="obj">The object.</param>
-    /// <param name="serialize">The serialization callback.</param>
-    /// <returns>JSON expression.</returns>
-    private static JsonExpression SerializeJsonHook(object obj, Action<object, JsonWriter> serialize)
-    {
-        using var jsonWriter = new JsonExpressionWriter(s_pool);
-
-        serialize(obj, jsonWriter);
-        return jsonWriter.Expression;
+        return value => JsonConstantSerializer.Serialize(_jsonSerializer, value);
     }
 
     /// <summary>
@@ -687,48 +573,7 @@ internal sealed class Serializer : BonsaiExpressionSerializer, ISerializer, IDis
     {
         ArgumentNullException.ThrowIfNull(type);
 
-        var deserialize = default(Func<JsonReader, object>);
-
-        if (s_dataDeserializers.TryGetValue(type, out var deserializeFactory))
-        {
-            deserialize = deserializeFactory(_jsonSerializer);
-        }
-        else
-        {
-            var method = s_jsonDeserializeFrom.MakeGenericMethod([type]);
-
-            var readerParam = Expression.Parameter(typeof(JsonReader));
-
-            var deserializeExpr =
-                Expression.Lambda<Func<JsonReader, object>>(
-                    Expression.Convert(
-                        Expression.Call(
-                            Expression.Constant(_jsonSerializer, typeof(JsonDataSerializer)),
-                            method,
-                            readerParam
-                        ),
-                        typeof(object)
-                    ),
-                    readerParam
-                );
-
-            deserialize = deserializeExpr.Compile();
-        }
-
-        return json => DeserializeJsonHook(json, deserialize);
-    }
-
-    /// <summary>
-    /// Deserialization hook.
-    /// </summary>
-    /// <param name="json">The JSON expression.</param>
-    /// <param name="deserialize">The deserialization callback.</param>
-    /// <returns>Deserialized expression.</returns>
-    private static object DeserializeJsonHook(JsonExpression json, Func<JsonReader, object> deserialize)
-    {
-        using var jsonReader = new JsonExpressionReader(json, s_pool);
-
-        return deserialize(jsonReader);
+        return json => JsonConstantSerializer.Deserialize(_jsonSerializer, json, type);
     }
 
     /// <summary>

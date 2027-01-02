@@ -88,6 +88,31 @@ public class SerializerGoldenFileTests
             yield return Create<Expression>($"constant {value.GetType().Name} {(value is string ? "" : value is IFormattable f ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : "")}".TrimEnd(), Expression.Constant(value));
         }
 
+        foreach (var (name, value) in new (string, Expression)[]
+        {
+            ("anonymous type", Expression.Constant(new { a = 1, b = "x", c = new { d = 1.0 } })),
+            ("tuple", Expression.Constant(Tuple.Create(1, "x"))),
+            ("enum", Expression.Constant(DayOfWeek.Friday)),
+            ("int? null", Expression.Constant(null, typeof(int?))),
+            ("int? 1", Expression.Constant(1, typeof(int?))),
+            ("object int", Expression.Constant(1, typeof(object))),
+            ("object double", Expression.Constant(1.0, typeof(object))),
+            ("NaN", Expression.Constant(double.NaN)),
+            ("small double", Expression.Constant(0.0001)),
+            ("string non-ASCII", Expression.Constant("h\u00E9llo <&'> \u2603 \U0001F600 \u00A0 \u2028")),
+            ("Type", Expression.Constant(typeof(int), typeof(Type))),
+            ("CultureInfo", Expression.Constant(System.Globalization.CultureInfo.GetCultureInfo("en-GB"))),
+            ("int[,]", Expression.Constant(new[,] { { 1, 2 }, { 3, 4 } })),
+            ("List<Entity>", Expression.Constant(new List<Entity> { new() { Name = "Bart", Score = 1.0 }, null })),
+            ("Dictionary<string, object>", Expression.Constant(new Dictionary<string, object> { ["a"] = 1, ["b"] = 1.0, ["c"] = "x", ["d"] = new[] { 1 } })),
+            ("entity with expression", Expression.Constant(new EntityWithExpression { Value = x => x + 1 })),
+            ("quoted subscribable", Expression.Constant(new QuotedSubscribable<int>(Subscribable.Empty<int>(), ((Expression<Func<ISubscribable<int>>>)(() => Subscribable.Empty<int>())).Body), typeof(ISubscribable<int>))),
+            ("nested expression non-ASCII", Expression.Constant(Expression.Constant("h\u00E9llo \u0001 \u00A0 \U0001F600"), typeof(Expression))),
+        })
+        {
+            yield return Create("constant " + name, value);
+        }
+
         yield return Create<Expression>("constant null", Expression.Constant(null, typeof(string)));
         yield return Create<Expression>("lambda", (Expression<Func<int, string>>)(x => !(x > 0) ? ((long)x + 10).ToString() : "\\\t\r\n\f\b\"foo\""));
         yield return Create<Expression>("lambda anonymous type", (Expression<Func<int, int>>)(x => new { a = x, b = "x" }.a));
@@ -104,6 +129,12 @@ public class SerializerGoldenFileTests
     private static T Read<T>(Serializer serializer, string text) => serializer.Deserialize<T>(new MemoryStream(GoldenFile.Decode(text)));
 
     private sealed record Case(string Name, Func<string> Write, Func<string, string> ReadAndWrite);
+
+    public class EntityWithExpression
+    {
+        [Mapping("value")]
+        public Expression<Func<int, int>> Value { get; set; }
+    }
 
     public class Entity
     {

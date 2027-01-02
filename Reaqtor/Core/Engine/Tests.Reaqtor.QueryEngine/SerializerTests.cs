@@ -7,6 +7,8 @@ using System.Linq.Expressions;
 using System.Memory;
 using System.Reflection;
 
+using Nuqleon.DataModel;
+
 using Reaqtive;
 using Reaqtive.Expressions;
 
@@ -119,6 +121,108 @@ public class SerializerTests
         {
             AssertRoundtrip(Expression.Constant(o), new ExpressionEqualityComparer());
         }
+    }
+
+    [TestMethod]
+    public void Serializer_ConstantExpression_KeepsValue()
+    {
+        // NB: Expressions with these constants could not be saved or loaded, or lost digits, when using Newtonsoft.Json.
+        foreach (var o in new object[]
+        {
+            1e20,
+            double.MaxValue,
+            double.Epsilon,
+            float.MaxValue,
+            ulong.MaxValue,
+        })
+        {
+            AssertRoundtrip(Expression.Constant(o), new ExpressionEqualityComparer());
+        }
+
+        // NB: Version 1 still uses Newtonsoft.Json for the JSON around the constant, which reads this as a double.
+        AssertRoundtrip(Expression.Constant(0.1234567890123456789012345678M), new ExpressionEqualityComparer(), SerializerVersioning.v2);
+
+        foreach (var version in new[] { SerializerVersioning.v1, SerializerVersioning.v2 })
+        {
+            var bytes = new byte[] { 0, 1, 2, 254, 255 };
+            var result = Roundtrip(Expression.Constant(bytes), new Serializer(DefaultExpressionPolicy.Instance, version));
+            CollectionAssert.AreEqual(bytes, (byte[])result.Value);
+        }
+    }
+
+    [TestMethod]
+    public void Serializer_ConstantExpression_Nested_SpecialCharacters()
+    {
+        var text = new string([.. Enumerable.Range(0, 0xA1).Select(i => (char)i)]) + "\u2028\U0001F600";
+
+        foreach (var version in new[] { SerializerVersioning.v1, SerializerVersioning.v2 })
+        {
+            // NB: The nested expression is part of the JSON for the constant, where characters can be escaped in other ways.
+            var nested = Expression.Constant(Expression.Constant(text), typeof(Expression));
+            var result = Roundtrip(nested, new Serializer(DefaultExpressionPolicy.Instance, version));
+            Assert.AreEqual(text, ((ConstantExpression)result.Value).Value);
+        }
+    }
+
+    [TestMethod]
+    public void Serializer_ConstantExpression_KeepsStringsThatLookLikeDates()
+    {
+        const string date = "2014-07-18T12:34:04Z";
+
+        foreach (var version in new[] { SerializerVersioning.v1, SerializerVersioning.v2 })
+        {
+            var serializer = new Serializer(DefaultExpressionPolicy.Instance, version);
+
+            Assert.AreEqual(date, Roundtrip(Expression.Constant(date, typeof(object)), serializer).Value);
+
+            var dictionary = (Dictionary<string, object>)Roundtrip(Expression.Constant(new Dictionary<string, object> { ["a"] = date }), serializer).Value;
+            Assert.AreEqual(date, dictionary["a"]);
+
+            var entity = (UntypedEntity)Roundtrip(Expression.Constant(new UntypedEntity { Value = date }), serializer).Value;
+            Assert.AreEqual(date, entity.Value);
+        }
+    }
+
+    [TestMethod]
+    public void Serializer_ConstantExpression_Large()
+    {
+        // NB: This exceeds the size of the buffers that are reused.
+        var text = new string('x', 200_000);
+
+        for (var i = 0; i < 3; i++)
+        {
+            AssertRoundtrip(Expression.Constant(text), new ExpressionEqualityComparer());
+            AssertRoundtrip(Expression.Constant(i), new ExpressionEqualityComparer());
+        }
+    }
+
+    [TestMethod]
+    public void Serializer_ConstantExpression_Unsupported()
+    {
+        var serializer = new Serializer(DefaultExpressionPolicy.Instance, SerializerVersioning.v2);
+
+        for (var i = 0; i < 100; i++)
+        {
+            // NB: The first element gets written before the exception. It should not end up in the next constant.
+            var constant = Expression.Constant(new object[] { 1, new InvalidOperationException("Oops") });
+            Assert.ThrowsExactly<NotSupportedException>(() => serializer.Serialize<Expression>(constant, new MemoryStream()));
+
+            Assert.AreEqual(42, Roundtrip(Expression.Constant(42), serializer).Value);
+        }
+    }
+
+    [TestMethod]
+    public void Serializer_ConstantExpression_Concurrency()
+    {
+        var serializer = new Serializer(DefaultExpressionPolicy.Instance, SerializerVersioning.v2);
+
+        // NB: The constant holds an expression with a constant, so buffers are used while another one is in use.
+        Parallel.For(0, 1000, i =>
+        {
+            var constant = Expression.Constant(new SerializerGoldenFileTests.EntityWithExpression { Value = Expression.Lambda<Func<int, int>>(Expression.Constant(i), Expression.Parameter(typeof(int), "x")) });
+            var result = (SerializerGoldenFileTests.EntityWithExpression)Roundtrip(constant, serializer).Value;
+            Assert.AreEqual(i, ((ConstantExpression)result.Value.Body).Value);
+        });
     }
 
     [TestMethod]
@@ -284,6 +388,12 @@ public class SerializerTests
         serializer.Serialize(o, type, stream);
         stream.Position = 0;
         return serializer.Deserialize(type, stream);
+    }
+
+    public class UntypedEntity
+    {
+        [Mapping("value")]
+        public object Value { get; set; }
     }
 
     private sealed class Comparator : ExpressionEqualityComparator

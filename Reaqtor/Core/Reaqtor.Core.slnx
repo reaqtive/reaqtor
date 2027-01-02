@@ -15,6 +15,7 @@
   </Folder>
   <Folder Name="/deps/Nuqleon/JSON/">
     <Project Path="../../Nuqleon/Core/JSON/Nuqleon.Json.Interop.Newtonsoft/Nuqleon.Json.Interop.Newtonsoft.csproj" />
+    <Project Path="../../Nuqleon/Core/JSON/Nuqleon.Json.Interop.SystemTextJson/Nuqleon.Json.Interop.SystemTextJson.csproj" />
     <Project Path="../../Nuqleon/Core/JSON/Nuqleon.Json/Nuqleon.Json.csproj" />
   </Folder>
   <Folder Name="/deps/Nuqleon/LINQ/">
