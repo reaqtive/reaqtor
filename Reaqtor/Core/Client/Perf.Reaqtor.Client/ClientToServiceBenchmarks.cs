@@ -13,6 +13,9 @@
 //   - Service_ToSynchronous: the service replaces the asynchronous client types with those of an engine;
 //   - Service_Bind: the service replaces the parameters with calls to an IReactive.
 //
+// The service steps use a new rewriter and a new binder each time, as a service does for each request. Both keep
+// what they found in an expression, so using them again would skip some of the work.
+//
 // These run once for each request, not for each event. Serialization is not included: see
 // SerializationHelpersBenchmarks in Perf.Reaqtor.Hosting.Shared. Nor is the compilation in the engine: see
 // SubscriptionCreationBenchmarks in Perf.Reaqtor.QueryEngine.
@@ -32,10 +35,9 @@ namespace Perf.Reaqtor.Client;
 public class ClientToServiceBenchmarks
 {
     private static readonly Uri s_subscriptionUri = new("perf://subscription/1");
+    private static readonly Dictionary<Type, Type> s_typeMap = [];
 
     private readonly ExpressionReceiver _receiver = new();
-    private readonly AsyncToSyncRewriter _rewriter = new(new Dictionary<Type, Type>());
-    private readonly UriToReactiveBinder _binder = new();
 
     private IAsyncReactiveQbservable<int> _source;
     private IAsyncReactiveQbserver<int> _sink;
@@ -85,10 +87,10 @@ public class ClientToServiceBenchmarks
     public Task<IAsyncReactiveQubscription> Client_Subscribe() => Client_BuildQuery().SubscribeAsync(_sink, s_subscriptionUri, state: null, CancellationToken.None);
 
     [Benchmark]
-    public Expression Service_ToSynchronous() => _rewriter.Rewrite(_received);
+    public Expression Service_ToSynchronous() => new AsyncToSyncRewriter(s_typeMap).Rewrite(_received);
 
     [Benchmark]
-    public Expression Service_Bind() => _binder.BindSubscription(_synchronous, s_subscriptionUri, state: null);
+    public Expression Service_Bind() => new UriToReactiveBinder().BindSubscription(_synchronous, s_subscriptionUri, state: null);
 
     private static bool IsResource(Expression expression) =>
         expression is ParameterExpression { Name: { } name } && name.StartsWith("perf://", StringComparison.Ordinal);
