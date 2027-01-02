@@ -59,20 +59,15 @@ public class DataSerializerGoldenFileTests
         {
             var json = golden[c.Name];
 
-            if (c.CanRead)
-            {
-                // NB: Writing the value again shows that reading did not lose anything.
-                Assert.AreEqual(json, c.ReadAndWrite(json), c.Name);
+            // NB: Writing the value again shows that reading did not lose anything. Some cases do lose something, and specify
+            //     what is left.
+            var expected = c.ReadsAs ?? json;
+            Assert.AreEqual(expected, c.ReadAndWrite(json), c.Name);
 
-                if (old.TryGetValue(c.Name, out var oldJson))
-                {
-                    Assert.AreNotEqual(json, oldJson, $"{c.Name} is no longer different. Remove it from {OldFileName}.");
-                    Assert.AreEqual(json, c.ReadAndWrite(oldJson), c.Name);
-                }
-            }
-            else
+            if (old.TryGetValue(c.Name, out var oldJson))
             {
-                Assert.IsTrue(ThrowsOrDiffers(() => c.ReadAndWrite(json), json), $"{c.Name} can be read now. Update the case.");
+                Assert.AreNotEqual(json, oldJson, $"{c.Name} is no longer different. Remove it from {OldFileName}.");
+                Assert.AreEqual(expected, c.ReadAndWrite(oldJson), c.Name);
             }
         }
     }
@@ -243,7 +238,7 @@ public class DataSerializerGoldenFileTests
         yield return Case.Create("List<string>", new List<string> { "a", null, "c" });
         yield return Case.Create("HashSet<int>", new HashSet<int> { 3, 1 });
         yield return Case.Create("Queue<int>", new Queue<int>([1, 2, 3]));
-        yield return Case.Create("Stack<int>", new Stack<int>([1, 2, 3]), canRead: false);
+        yield return Case.Create("Stack<int>", new Stack<int>([1, 2, 3]), readsAs: "[1,2,3]");
         yield return Case.Create("LinkedList<int>", new LinkedList<int>([1, 2]));
         yield return Case.Create("ReadOnlyCollection<int>", new ReadOnlyCollection<int>([1, 2]));
         yield return Case.Create("ImmutableArray<int>", ImmutableArray.Create(1, 2));
@@ -287,7 +282,7 @@ public class DataSerializerGoldenFileTests
         yield return Case.Create("entity inherited", CreateFlatClass(new InheritedClass { TypeInt = 7 }));
         yield return Case.Create("entity fields first", new FieldsAndProperties { Property = 1, Field = 2 });
         yield return Case.Create("entity get-only", new GetOnly("x", 1));
-        yield return Case.Create("entity runtime type", (Person)new DerivedPerson { Name = "Bart", Age = 21, Extra = 7 }, canRead: false);
+        yield return Case.Create("entity runtime type", (Person)new DerivedPerson { Name = "Bart", Age = 21, Extra = 7 }, readsAs: """{"contoso://entities/person/name":"Bart","contoso://entities/person/age":21}""");
         yield return Case.Create("entity member runtime type", new PersonContainer { Person = new DerivedPerson { Name = "Bart", Age = 21, Extra = 7 } });
 #pragma warning disable 618 // Deprecated
         yield return Case.Create("entity private members", new PrivateMembers(1, 2), DataSerializer.Create(e => null, _ => null, includePrivate: true));
@@ -327,18 +322,6 @@ public class DataSerializerGoldenFileTests
         return value;
     }
 
-    private static bool ThrowsOrDiffers(Func<string> readAndWrite, string json)
-    {
-        try
-        {
-            return readAndWrite() != json;
-        }
-        catch (Exception ex) when (ex is DataSerializerException or NotSupportedException)
-        {
-            return true;
-        }
-    }
-
     private static string Write<T>(T value) => Write(DataSerializer.Create(), value);
 
     private static string Write<T>(DataSerializer serializer, T value)
@@ -354,15 +337,22 @@ public class DataSerializerGoldenFileTests
 
     private static T Read<T>(DataSerializer serializer, string json) => serializer.Deserialize<T>(new MemoryStream(Encoding.UTF8.GetBytes(json)));
 
-    private sealed record Case(string Name, Func<string> Write, Func<string, string> ReadAndWrite, bool CanRead)
+    /// <summary>
+    /// A case in the golden file.
+    /// </summary>
+    /// <param name="Name">The name of the case.</param>
+    /// <param name="Write">Writes the value.</param>
+    /// <param name="ReadAndWrite">Reads the specified JSON, and writes the result.</param>
+    /// <param name="ReadsAs">The JSON for the result of reading, if reading does not restore the value.</param>
+    private sealed record Case(string Name, Func<string> Write, Func<string, string> ReadAndWrite, string ReadsAs)
     {
-        public static Case Create<T>(string name, T value, bool canRead = true) => Create(name, value, DataSerializer.Create(), canRead);
+        public static Case Create<T>(string name, T value, string readsAs = null) => Create(name, value, DataSerializer.Create(), readsAs);
 
-        public static Case Create<T>(string name, T value, DataSerializer serializer, bool canRead = true) => new(
+        public static Case Create<T>(string name, T value, DataSerializer serializer, string readsAs = null) => new(
             name,
             () => DataSerializerGoldenFileTests.Write(serializer, value),
             json => DataSerializerGoldenFileTests.Write(serializer, Read<T>(serializer, json)),
-            canRead);
+            readsAs);
     }
 
     private class DerivedPerson : Person

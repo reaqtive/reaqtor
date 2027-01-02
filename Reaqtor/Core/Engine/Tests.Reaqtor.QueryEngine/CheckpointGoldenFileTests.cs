@@ -48,25 +48,28 @@ public class CheckpointGoldenFileTests : PhysicalTimeEngineTest
         await CreateSubscriptionsAsync(qe);
         SendFirstEvents(qe);
 
-        GoldenFile.AssertMatches($"Checkpoint.v{version}.txt", GetEntries(Checkpoint(qe)));
+        GoldenFile.AssertMatches($"Checkpoint.v{version}.txt", GetEntries(Checkpoint(qe)), ignoreAssemblyVersions: true);
 
         RemoveQueryEngine(qe);
     }
 
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2)]
-    public void GoldenFile_Checkpoint_Read(int version)
+    [DataRow(1, 1)]
+    [DataRow(1, 2)]
+    [DataRow(2, 1)]
+    [DataRow(2, 2)]
+    public void GoldenFile_Checkpoint_Read(int fileVersion, int engineVersion)
     {
         var store = new InMemoryStateStore("golden");
 
-        foreach (var entry in GoldenFile.Read($"Checkpoint.v{version}.txt"))
+        foreach (var entry in GoldenFile.Read($"Checkpoint.v{fileVersion}.txt"))
         {
             var i = entry.Key.IndexOf(' ', StringComparison.Ordinal);
             store.AddOrUpdateItem(entry.Key[..i], entry.Key[(i + 1)..], GoldenFile.Decode(entry.Value));
         }
 
-        var qe = CreateQueryEngine(version, new InMemoryKeyValueStore());
+        // NB: The file says which version to read, whatever version the engine uses for writing.
+        var qe = CreateQueryEngine(engineVersion, new InMemoryKeyValueStore());
 
         Recover(qe, store);
 
@@ -78,9 +81,7 @@ public class CheckpointGoldenFileTests : PhysicalTimeEngineTest
         Send(qe, s_readings, new Reading { Sensor = "a", Value = 1.0 }, new Reading { Sensor = "b", Value = 2.5 });
         AssertValues("readings", "b");
 
-        Complete<int>(qe, s_numbers);
-        Assert.IsTrue(MockObserver.Get<int>("sum").WaitForCount(1, Timeout));
-        AssertValues("sum", 18);
+        CompleteNumbers(qe, expectedSum: 18);
 
         RemoveQueryEngine(qe);
     }
@@ -101,18 +102,21 @@ public class CheckpointGoldenFileTests : PhysicalTimeEngineTest
 
         GoldenFile.AssertMatches(
             $"TransactionLog.v{version}.txt",
-            XDocument.Load(stream).Root.Elements("Entry").Select(e => KeyValuePair.Create(e.Attribute("Name").Value, GoldenFile.Encode(Convert.FromBase64String(e.Value)))));
+            XDocument.Load(stream).Root.Elements("Entry").Select(e => KeyValuePair.Create(e.Attribute("Name").Value, GoldenFile.Encode(Convert.FromBase64String(e.Value)))),
+            ignoreAssemblyVersions: true);
 
         RemoveQueryEngine(qe);
     }
 
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2)]
-    public void GoldenFile_TransactionLog_Read(int version)
+    [DataRow(1, 1)]
+    [DataRow(1, 2)]
+    [DataRow(2, 1)]
+    [DataRow(2, 2)]
+    public void GoldenFile_TransactionLog_Read(int fileVersion, int engineVersion)
     {
         var document = new XDocument(new XElement("Store",
-            GoldenFile.Read($"TransactionLog.v{version}.txt").Select(entry => new XElement("Entry",
+            GoldenFile.Read($"TransactionLog.v{fileVersion}.txt").Select(entry => new XElement("Entry",
                 new XAttribute("Name", entry.Key),
                 new XCData(Convert.ToBase64String(GoldenFile.Decode(entry.Value)))))));
 
@@ -120,11 +124,14 @@ public class CheckpointGoldenFileTests : PhysicalTimeEngineTest
         document.Save(stream);
         stream.Position = 0;
 
-        var qe = CreateQueryEngine(version, InMemoryKeyValueStore.Load(stream));
+        // NB: The file says which version to read, whatever version the engine uses for writing.
+        var qe = CreateQueryEngine(engineVersion, InMemoryKeyValueStore.Load(stream));
 
         Recover(qe, new InMemoryStateStore("empty"));
 
         SendFirstEvents(qe);
+
+        CompleteNumbers(qe, expectedSum: 6);
 
         RemoveQueryEngine(qe);
     }
@@ -159,6 +166,12 @@ public class CheckpointGoldenFileTests : PhysicalTimeEngineTest
 
         Send(qe, s_readings, new Reading { Sensor = "a", Value = 1.0 });
         AssertValues("readings", "a");
+    }
+
+    private static void CompleteNumbers(CheckpointingQueryEngine qe, int expectedSum)
+    {
+        Complete<int>(qe, s_numbers);
+        AssertValues("sum", expectedSum);
     }
 
     private static void Send<T>(CheckpointingQueryEngine qe, Uri stream, params T[] values)

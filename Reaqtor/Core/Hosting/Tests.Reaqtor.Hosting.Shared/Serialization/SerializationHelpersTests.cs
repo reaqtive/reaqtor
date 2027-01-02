@@ -96,6 +96,22 @@ public class SerializationHelpersTests
     }
 
     [TestMethod]
+    public void SerializationHelpers_KeepsStringsThatLookLikeDates()
+    {
+        const string date = "2014-07-18T12:34:04Z";
+
+        foreach (var helpers in new[] { new SerializationHelpers(), new ClientSerializationHelpers() })
+        {
+            Assert.AreEqual(date, Roundtrip(Expression.Constant(date, typeof(object))));
+
+            var dictionary = (Dictionary<string, object>)Roundtrip(Expression.Constant(new Dictionary<string, object> { ["a"] = date }));
+            Assert.AreEqual(date, dictionary["a"]);
+
+            object Roundtrip(Expression expression) => ((ConstantExpression)helpers.Deserialize<Expression>(helpers.Serialize(expression))).Value;
+        }
+    }
+
+    [TestMethod]
     public void SerializationHelpers_Concurrent()
     {
         foreach (var helpers in new[] { new SerializationHelpers(), new SerializationHelpers([new ReactiveResourceConverter()]) })

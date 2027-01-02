@@ -44,7 +44,14 @@ internal static partial class GoldenFile
     /// Asserts that the golden file has exactly the specified cases. If not, the actual cases are written to a file
     /// that can replace the golden file when the change is intended.
     /// </summary>
-    public static void AssertMatches(string fileName, IEnumerable<KeyValuePair<string, string>> actual)
+    /// <param name="fileName">The name of the golden file.</param>
+    /// <param name="actual">The actual cases.</param>
+    /// <param name="ignoreAssemblyVersions">
+    /// If true, differences in assembly versions are ignored. Serialized expressions contain these versions, which change
+    /// with the target framework. Lengths that precede an expression still have to match, so this only works for versions
+    /// with the same number of digits.
+    /// </param>
+    public static void AssertMatches(string fileName, IEnumerable<KeyValuePair<string, string>> actual, bool ignoreAssemblyVersions = false)
     {
         var actualCases = actual.ToDictionary(kv => kv.Key, kv => kv.Value);
 
@@ -65,6 +72,8 @@ internal static partial class GoldenFile
             var first = differences[0];
             Assert.Fail($"{differences.Length} case(s) differ from {fileName}: {string.Join(", ", differences.Take(10))}.\nFirst expected: {expectedCases.GetValueOrDefault(first)}\nFirst actual:   {actualCases.GetValueOrDefault(first)}\nAll actual cases: {path}");
         }
+
+        string Normalize(string value) => value == null || !ignoreAssemblyVersions ? value : AssemblyVersion().Replace(value, ", Version=*, Culture=");
     }
 
     /// <summary>
@@ -105,9 +114,6 @@ internal static partial class GoldenFile
         return [.. bytes];
     }
 
-    // NB: Serialized expressions contain assembly versions, which change with the target framework.
-    private static string Normalize(string value) => value == null ? null : AssemblyVersion().Replace(value, "Version=*");
-
-    [GeneratedRegex(@"Version=\d+\.\d+\.\d+\.\d+")]
+    [GeneratedRegex(@", Version=\d+\.\d+\.\d+\.\d+, Culture=")]
     private static partial Regex AssemblyVersion();
 }
