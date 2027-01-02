@@ -60,8 +60,10 @@ public class JsonExpressionExtensionsTests
     [TestMethod]
     public void Read_EscapedSurrogatePair()
     {
-        // NB: This is not part of the comparisons with Parse, which does not support escaped surrogate pairs.
-        Assert.AreEqual("\U0001F600", ((ConstantExpression)Read("\"\\uD83D\\uDE00\"")).Value);
+        const string json = "\"\\uD83D\\uDE00\"";
+
+        Assert.AreEqual("\U0001F600", ((ConstantExpression)Read(json)).Value);
+        Assert.AreEqual("\U0001F600", ((ConstantExpression)Parse(json)).Value);
     }
 
     [TestMethod]

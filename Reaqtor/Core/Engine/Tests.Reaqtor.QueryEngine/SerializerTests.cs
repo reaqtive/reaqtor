@@ -7,6 +7,8 @@ using System.Linq.Expressions;
 using System.Memory;
 using System.Reflection;
 
+using Nuqleon.DataModel;
+
 using Reaqtive;
 using Reaqtive.Expressions;
 
@@ -149,6 +151,39 @@ public class SerializerTests
     }
 
     [TestMethod]
+    public void Serializer_ConstantExpression_Nested_SpecialCharacters()
+    {
+        var text = new string([.. Enumerable.Range(0, 0xA1).Select(i => (char)i)]) + "\u2028\U0001F600";
+
+        foreach (var version in new[] { SerializerVersioning.v1, SerializerVersioning.v2 })
+        {
+            // NB: The nested expression is part of the JSON for the constant, where characters can be escaped in other ways.
+            var nested = Expression.Constant(Expression.Constant(text), typeof(Expression));
+            var result = Roundtrip(nested, new Serializer(DefaultExpressionPolicy.Instance, version));
+            Assert.AreEqual(text, ((ConstantExpression)result.Value).Value);
+        }
+    }
+
+    [TestMethod]
+    public void Serializer_ConstantExpression_KeepsStringsThatLookLikeDates()
+    {
+        const string date = "2014-07-18T12:34:04Z";
+
+        foreach (var version in new[] { SerializerVersioning.v1, SerializerVersioning.v2 })
+        {
+            var serializer = new Serializer(DefaultExpressionPolicy.Instance, version);
+
+            Assert.AreEqual(date, Roundtrip(Expression.Constant(date, typeof(object)), serializer).Value);
+
+            var dictionary = (Dictionary<string, object>)Roundtrip(Expression.Constant(new Dictionary<string, object> { ["a"] = date }), serializer).Value;
+            Assert.AreEqual(date, dictionary["a"]);
+
+            var entity = (UntypedEntity)Roundtrip(Expression.Constant(new UntypedEntity { Value = date }), serializer).Value;
+            Assert.AreEqual(date, entity.Value);
+        }
+    }
+
+    [TestMethod]
     public void Serializer_ConstantExpression_Large()
     {
         // NB: This exceeds the size of the buffers that are reused.
@@ -188,6 +223,14 @@ public class SerializerTests
             var result = (SerializerGoldenFileTests.EntityWithExpression)Roundtrip(constant, serializer).Value;
             Assert.AreEqual(i, ((ConstantExpression)result.Value.Body).Value);
         });
+    }
+
+    [TestMethod]
+    public void Serializer_TypedRoundtrips_ConstantExpression_ControlCharacters()
+    {
+        var text = new string([.. Enumerable.Range(0, 0xA1).Select(i => (char)i)]);
+
+        AssertRoundtrip(Expression.Constant(text), new ExpressionEqualityComparer());
     }
 
     [TestMethod]
@@ -345,6 +388,12 @@ public class SerializerTests
         serializer.Serialize(o, type, stream);
         stream.Position = 0;
         return serializer.Deserialize(type, stream);
+    }
+
+    public class UntypedEntity
+    {
+        [Mapping("value")]
+        public object Value { get; set; }
     }
 
     private sealed class Comparator : ExpressionEqualityComparator

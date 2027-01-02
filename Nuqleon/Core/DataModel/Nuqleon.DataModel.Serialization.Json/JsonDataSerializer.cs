@@ -230,7 +230,8 @@ public sealed class JsonDataSerializer : DataSerializer
     /// <exception cref="ArgumentNullException">The JSON writer is not allowed to be null.</exception>
     /// <exception cref="DataSerializerException">The object cannot be serialized. Please check the inner exception.</exception>
     /// <remarks>
-    /// This method always uses System.Text.Json. The options of the writer determine how strings are escaped.
+    /// This method always uses System.Text.Json. The options of the writer determine how strings are escaped, except in
+    /// expressions. These are written exactly as the expression serializer returned them, including any white space.
     /// </remarks>
     public void SerializeTo<T>(T value, Utf8JsonWriter writer)
     {
@@ -257,6 +258,8 @@ public sealed class JsonDataSerializer : DataSerializer
     /// <exception cref="DataSerializerException">The object cannot be deserialized. Please check the inner exception.</exception>
     /// <remarks>
     /// This method always uses System.Text.Json. The options of the reader determine whether comments are allowed.
+    /// Values without a static type, such as members declared as <see cref="object"/>, keep strings that look like dates
+    /// as strings. The overloads that read from a stream or a text reader turn these into <see cref="DateTime"/> values.
     /// </remarks>
     public T DeserializeFrom<T>(ref Utf8JsonReader reader)
     {
@@ -282,6 +285,8 @@ public sealed class JsonDataSerializer : DataSerializer
     /// <exception cref="DataSerializerException">The object cannot be deserialized. Please check the inner exception.</exception>
     /// <remarks>
     /// This method always uses System.Text.Json. The options of the reader determine whether comments are allowed.
+    /// Values without a static type, such as members declared as <see cref="object"/>, keep strings that look like dates
+    /// as strings. The overloads that read from a stream or a text reader turn these into <see cref="DateTime"/> values.
     /// </remarks>
     public object DeserializeFrom(ref Utf8JsonReader reader, Type type)
     {
