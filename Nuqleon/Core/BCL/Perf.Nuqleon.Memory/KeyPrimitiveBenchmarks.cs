@@ -13,19 +13,14 @@
 //     truncation (only the last 8 elements of a TRest-nested tuple contribute to GetHashCode),
 //     which collapses vary-first populations into a single bucket.
 //
-// The DisassemblyDiagnoser output (BenchmarkDotNet.Artifacts) shows the generated code for the
+// Run with --disasm --disasmDepth 3 to get the generated code (in BenchmarkDotNet.Artifacts) for the
 // arity-2 primitives, making inlining/instruction-count differences directly inspectable.
 //
 
 using BenchmarkDotNet.Attributes;
-using BenchmarkDotNet.Configs;
 
 namespace Perf.Nuqleon.Memory;
 
-[MemoryDiagnoser]
-[DisassemblyDiagnoser(maxDepth: 3)]
-[GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
-[CategoriesColumn]
 public class KeyPrimitiveBenchmarks
 {
     private const int KeyCount = 1024;

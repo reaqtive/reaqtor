@@ -56,6 +56,8 @@ dlldata.c
 
 # Benchmark Results
 BenchmarkDotNet.Artifacts/
+# BenchmarkDotNet build folder, which an interrupted run can leave behind
+.bdn/
 
 # .NET Core
 project.lock.json

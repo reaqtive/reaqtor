@@ -1,4 +1,12 @@
 <Solution>
+  <Folder Name="/perf/" />
+  <Folder Name="/perf/Core/" />
+  <Folder Name="/perf/Core/BCL/">
+    <Project Path="Core/BCL/Perf.Nuqleon.Memory/Perf.Nuqleon.Memory.csproj" />
+  </Folder>
+  <Folder Name="/perf/Core/JSON/">
+    <Project Path="Core/JSON/Perf.Nuqleon.Json.Serialization/Perf.Nuqleon.Json.Serialization.csproj" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Core/" />
   <Folder Name="/src/Core/BCL/">
@@ -55,7 +63,6 @@
     <Project Path="Core/DataModel/Tests.Nuqleon.DataModel/Tests.Nuqleon.DataModel.csproj" />
   </Folder>
   <Folder Name="/test/Core/JSON/">
-    <Project Path="Core/JSON/Perf.Nuqleon.Json.Serialization/Perf.Nuqleon.Json.Serialization.csproj" />
     <Project Path="Core/JSON/Tests.Nuqleon.Json.Interop.Newtonsoft/Tests.Nuqleon.Json.Interop.Newtonsoft.csproj" />
     <Project Path="Core/JSON/Tests.Nuqleon.Json.Serialization/Tests.Nuqleon.Json.Serialization.csproj" />
     <Project Path="Core/JSON/Tests.Nuqleon.Json/Tests.Nuqleon.Json.csproj" />

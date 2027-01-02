@@ -42,13 +42,9 @@
 using System.Memory;
 
 using BenchmarkDotNet.Attributes;
-using BenchmarkDotNet.Configs;
 
 namespace Perf.Nuqleon.Memory;
 
-[MemoryDiagnoser]
-[GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
-[CategoriesColumn]
 public class MemoizationKeyBenchmarks
 {
     private const int KeyCount = 1024;
