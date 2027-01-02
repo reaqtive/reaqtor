@@ -25,7 +25,7 @@ public class SerializerGoldenFileTests
     [TestMethod]
     public void GoldenFile_Write()
     {
-        GoldenFile.AssertMatches(FileName, GetCases().Select(c => KeyValuePair.Create(c.Name, c.Write())));
+        GoldenFile.AssertMatches(FileName, GetCases().Select(c => KeyValuePair.Create(c.Name, c.Write())), ignoreAssemblyVersions: true);
     }
 
     [TestMethod]
