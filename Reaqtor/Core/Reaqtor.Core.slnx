@@ -31,6 +31,10 @@
     <Project Path="../../Reaqtive/Core/Reaqtive.Testing/Reaqtive.Testing.csproj" />
     <Project Path="../../Reaqtive/Core/Reaqtive.TestingFramework/Reaqtive.TestingFramework.csproj" />
   </Folder>
+  <Folder Name="/perf/" />
+  <Folder Name="/perf/Engine/">
+    <Project Path="Engine/Perf.Reaqtor.QueryEngine/Perf.Reaqtor.QueryEngine.csproj" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Client/">
     <Project Path="Client/Reaqtor.Client.Core/Reaqtor.Client.Core.csproj" />

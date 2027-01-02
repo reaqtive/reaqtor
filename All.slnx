@@ -138,6 +138,9 @@
     <Project Path="Reaqtor/Core/Client/Tests.Reaqtor.Client/Tests.Reaqtor.Client.csproj" />
   </Folder>
   <Folder Name="/Reaqtor/Core/Engine/" />
+  <Folder Name="/Reaqtor/Core/Engine/perf/">
+    <Project Path="Reaqtor/Core/Engine/Perf.Reaqtor.QueryEngine/Perf.Reaqtor.QueryEngine.csproj" />
+  </Folder>
   <Folder Name="/Reaqtor/Core/Engine/src/">
     <Project Path="Reaqtor/Core/Engine/Reaqtor.Engine.Contracts/Reaqtor.Engine.Contracts.csproj" />
     <Project Path="Reaqtor/Core/Engine/Reaqtor.QueryEngine.Interfaces/Reaqtor.QueryEngine.Interfaces.csproj" />
