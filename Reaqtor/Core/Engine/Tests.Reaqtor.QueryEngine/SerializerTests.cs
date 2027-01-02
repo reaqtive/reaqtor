@@ -191,6 +191,14 @@ public class SerializerTests
     }
 
     [TestMethod]
+    public void Serializer_TypedRoundtrips_ConstantExpression_ControlCharacters()
+    {
+        var text = new string([.. Enumerable.Range(0, 0xA1).Select(i => (char)i)]);
+
+        AssertRoundtrip(Expression.Constant(text), new ExpressionEqualityComparer());
+    }
+
+    [TestMethod]
     public void Serializer_DictionaryRoundtrips()
     {
         var input = new Dictionary<string, object> { { "foo", 42 } };
