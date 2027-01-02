@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+
+    <!-- JSON002 Probable JSON string detected. Some of the JSON in this project is invalid or unusual on purpose. -->
+    <NoWarn>$(NoWarn);JSON002</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nuqleon.Json.Interop.SystemTextJson\Nuqleon.Json.Interop.SystemTextJson.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\Tests.Nuqleon.Json\JsonFragments.xml" LogicalName="$(AssemblyName).JsonFragments.xml" />
+  </ItemGroup>
+
+</Project>
