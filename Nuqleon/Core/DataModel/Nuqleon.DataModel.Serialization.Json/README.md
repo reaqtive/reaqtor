@@ -48,3 +48,21 @@ var persoon = ser.Deserialize<Persoon>(ms);
 ```
 
 where `Person` and `Persoon` (in Dutch) are structurally compatible types (with the same values for `Mapping` attributes on properties).
+
+## System.Text.Json
+
+The library also has an implementation that uses `System.Text.Json`, which will replace the one that uses Newtonsoft JSON. It is off by default. To try it, turn on this switch before creating a serializer:
+
+```csharp
+AppContext.SetSwitch("Nuqleon.DataModel.Serialization.Json.UseSystemTextJson", true);
+```
+
+Both implementations write the same JSON for data model types, apart from how some rare characters are escaped, and each can read what the other writes. These are the differences:
+
+- Objects and arrays without a static type are read as `JsonObject` and `JsonArray`, rather than `JObject` and `JArray`.
+- Reading is strict. Comments, trailing commas, numbers and enum names in strings, and data after the value are errors. Property names are case-sensitive.
+- If a member is declared as a class and holds an instance of a derived class, only the members of the declared class are written. A `DataConverter` for the derived class is not used either.
+- Objects nested more than 64 levels deep can't be written. The other implementation writes them, but can't read them.
+- Exceptions and other types that use `ISerializable` are not supported.
+
+The `SerializeTo` and `DeserializeFrom` methods that take a `Utf8JsonWriter`, `Utf8JsonReader`, `JsonWriter`, or `JsonReader` always use the matching implementation.

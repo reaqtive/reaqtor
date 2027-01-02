@@ -97,6 +97,56 @@ public class ParserTests
     }
 
     [TestMethod]
+    public void Parser_EscapedSurrogates()
+    {
+        foreach (var (json, expected) in new[]
+        {
+            (@"""\uD83D\uDE00""", "\uD83D\uDE00"),
+            (@"""a\ud83d\ude00b\u00E9""", "a\uD83D\uDE00b\u00E9"),
+
+            // NB: A string with only one half of a pair is valid JSON.
+            (@"""a\uD83Db""", "a\uD83Db"),
+            (@"""\uDE00""", "\uDE00"),
+        })
+        {
+            var res = (ConstantExpression)JsonParser.Parse(json, ensureTopLevelObjectOrArray: false);
+            Assert.AreEqual(expected, (string)res.Value, json);
+        }
+
+        var obj = (ObjectExpression)JsonParser.Parse(@"{""\uD83D\uDE00"":1}");
+        Assert.IsTrue(obj.Members.ContainsKey("\uD83D\uDE00"));
+    }
+
+    [TestMethod]
+    public void Parser_ControlCharacters()
+    {
+        for (var c = '\0'; c <= '\u00A0'; c++)
+        {
+            var text = $"a{c}b";
+            var json = Expression.String(text).ToString();
+
+            Assert.AreEqual(text, ((ConstantExpression)JsonParser.Parse(json, ensureTopLevelObjectOrArray: false)).Value);
+
+            if (c is '"' or '\\')
+            {
+                continue;
+            }
+
+            // NB: JSON requires escapes for characters below U+0020 only.
+            if (c < ' ')
+            {
+                Assert.ThrowsExactly<ParseException>(() => JsonParser.Parse($"\"{text}\"", ensureTopLevelObjectOrArray: false), $"U+{(int)c:X4}");
+            }
+            else
+            {
+                Assert.AreEqual($"\"{text}\"", json);
+            }
+        }
+
+        Assert.AreEqual(@"""\u0000\u000b\u001f""", Expression.String("\0\v\u001F").ToString());
+    }
+
+    [TestMethod]
     public void Parser_Assembly()
     {
         Type type = typeof(JsonParser);

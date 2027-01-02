@@ -24,20 +24,64 @@ public class DataSerializerGoldenFileTests
 {
     private const string FileName = "DataSerializer.txt";
 
+    /// <summary>
+    /// The cases for which the implementation using System.Text.Json writes something else.
+    /// </summary>
+    private const string DifferencesFileName = "DataSerializer.SystemTextJson.txt";
+
+    private static readonly bool s_isSystemTextJson =
+#if SYSTEM_TEXT_JSON
+        true;
+#else
+        false;
+#endif
+
+    private const string Throws = "throws NotSupportedException";
+
     [TestMethod]
     public void GoldenFile_Write()
     {
-        GoldenFile.AssertMatches(FileName, GetCases().Select(c => KeyValuePair.Create(c.Name, c.Write())));
+        var actual = GetCases().ToDictionary(c => c.Name, c => TryWrite(c.Write));
+
+        if (s_isSystemTextJson)
+        {
+            var golden = GoldenFile.Read(FileName);
+            var differences = GoldenFile.Read(DifferencesFileName);
+
+            foreach (var name in differences.Keys)
+            {
+                Assert.AreNotEqual(golden[name], actual[name], $"{name} is no longer different. Remove it from {DifferencesFileName}.");
+            }
+
+            GoldenFile.AssertMatches(DifferencesFileName, actual.Where(kv => differences.ContainsKey(kv.Key)));
+            actual = actual.ToDictionary(kv => kv.Key, kv => differences.ContainsKey(kv.Key) ? golden[kv.Key] : kv.Value);
+        }
+
+        GoldenFile.AssertMatches(FileName, actual);
+
+        static string TryWrite(Func<string> write)
+        {
+            try
+            {
+                return write();
+            }
+            catch (NotSupportedException)
+            {
+                return Throws;
+            }
+        }
     }
 
     [TestMethod]
     public void GoldenFile_Read()
     {
         var golden = GoldenFile.Read(FileName);
+        var differences = GoldenFile.Read(DifferencesFileName);
 
         foreach (var c in GetCases())
         {
             var json = golden[c.Name];
+            var other = differences.GetValueOrDefault(c.Name, json);
 
             if (c.ReadThrows)
             {
@@ -46,8 +90,15 @@ public class DataSerializerGoldenFileTests
             else
             {
                 // NB: Writing the value again shows that reading did not lose anything. Some cases do lose something, and
-                //     specify what is left.
-                Assert.AreEqual(c.ReadsAs ?? json, c.ReadAndWrite(json), c.Name);
+                //     specify what is left. Both implementations have to read what the other one writes, so nodes in a
+                //     cluster can be upgraded, and rolled back, one at a time.
+                var expected = c.ReadsAs ?? (s_isSystemTextJson ? other : json);
+                Assert.AreEqual(expected, c.ReadAndWrite(json), c.Name);
+
+                if (other != Throws)
+                {
+                    Assert.AreEqual(expected, c.ReadAndWrite(other), c.Name);
+                }
             }
         }
     }
@@ -90,16 +141,43 @@ public class DataSerializerGoldenFileTests
     {
         Assert.IsNull(Read<Person>(""));
         Assert.IsNull(Read<int?>(""));
-        Assert.AreEqual(42, Read<int>("\"42\""));
-        Assert.AreEqual(42, Read<int>("/* comment */ 42"));
-        Assert.AreEqual(1, Read<int>("1 2"));
-        CollectionAssert.AreEqual(new[] { 1, 2 }, Read<int[]>("[1,2,]"));
-        Assert.AreEqual(EnumInt.EnumValue2, Read<EnumInt>("\"EnumValue2\""));
 
-        // NB: Names match without regard to case, unknown names are ignored, and the last duplicate wins.
-        Assert.AreEqual(21, Read<Person>(/*lang=json,strict*/ """{"CONTOSO://entities/person/age":21}""").Age);
+        // NB: Unknown names are ignored, and the last duplicate wins.
         Assert.AreEqual(21, Read<Person>(/*lang=json,strict*/ """{"unknown":{"x":[1]},"contoso://entities/person/age":21}""").Age);
         Assert.AreEqual(21, Read<Person>(/*lang=json,strict*/ """{"contoso://entities/person/age":1,"contoso://entities/person/age":21}""").Age);
+    }
+
+    [TestMethod]
+    public void Read_NotWrittenBySerializer()
+    {
+        // NB: The serializer does not write JSON like this. The implementation using System.Text.Json is strict.
+        AssertRead("\"42\"", 42);
+        AssertRead("/* comment */ 42", 42);
+        AssertRead("1 2", 1);
+        AssertRead("\"EnumValue2\"", EnumInt.EnumValue2);
+
+        if (s_isSystemTextJson)
+        {
+            Assert.ThrowsExactly<DataSerializerException>(() => Read<int[]>("[1,2,]"));
+            Assert.AreEqual(0, Read<Person>(/*lang=json,strict*/ """{"CONTOSO://entities/person/age":21}""").Age);
+        }
+        else
+        {
+            CollectionAssert.AreEqual(new[] { 1, 2 }, Read<int[]>("[1,2,]"));
+            Assert.AreEqual(21, Read<Person>(/*lang=json,strict*/ """{"CONTOSO://entities/person/age":21}""").Age);
+        }
+
+        static void AssertRead<T>(string json, T expected)
+        {
+            if (s_isSystemTextJson)
+            {
+                Assert.ThrowsExactly<DataSerializerException>(() => Read<T>(json), json);
+            }
+            else
+            {
+                Assert.AreEqual(expected, Read<T>(json), json);
+            }
+        }
     }
 
     [TestMethod]
@@ -198,7 +276,7 @@ public class DataSerializerGoldenFileTests
         yield return Case.Create("enum byte", EnumByte.EnumValue2);
         yield return Case.Create("enum long", EnumLong.EnumValue2);
         yield return Case.Create("enum undefined", (EnumInt)13);
-        yield return Case.Create("enum ulong max", (EnumUlong)ulong.MaxValue, readThrows: true);
+        yield return Case.Create("enum ulong max", (EnumUlong)ulong.MaxValue, readThrows: !s_isSystemTextJson);
 
         yield return Case.Create("byte[]", new byte[] { 0, 1, 2, 254, 255 });
         yield return Case.Create("byte[] empty", Array.Empty<byte>());

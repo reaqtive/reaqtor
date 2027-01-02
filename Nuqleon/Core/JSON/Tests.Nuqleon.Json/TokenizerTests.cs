@@ -112,15 +112,6 @@ public class TokenizerTests
         }
     }
 
-    [TestMethod]
-    public void Tokenizer_IsControl()
-    {
-        for (char c = '\x0000'; c <= '\x0100'; c++)
-        {
-            Assert.AreEqual(char.IsControl(c), Tokenizer.IsControl(c));
-        }
-    }
-
     private static void AssertTokens(string text, string tokens)
     {
         var res = Tokenize(text);

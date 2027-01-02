@@ -10,7 +10,6 @@
 
 using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Nuqleon.Json.Parser;
@@ -20,6 +19,12 @@ namespace Nuqleon.Json.Parser;
 /// </summary>
 internal sealed class Tokenizer
 {
+    /// <summary>
+    /// The first character that can occur in a string without an escape sequence, except for quotes and backslashes.
+    /// JSON allows other control characters, such as U+007F, without an escape sequence.
+    /// </summary>
+    internal const char FirstUnescapedCharacter = '\u0020';
+
     #region Private fields
 
     /// <summary>
@@ -239,8 +244,8 @@ internal sealed class Tokenizer
                                                         throw new ParseException("Unrecognized Unicode escape sequence.", i, ParseError.InvalidToken);
                                                     }
 
-                                                    var u = char.ConvertFromUtf32(val);
-                                                    sb.Append(u);
+                                                    // NB: This is a UTF-16 code unit. Characters outside the BMP are written as two of these escapes.
+                                                    sb.Append((char)val);
                                                     i += 4;
                                                 }
                                                 break;
@@ -250,7 +255,7 @@ internal sealed class Tokenizer
                                     }
                                     break;
                                 default:
-                                    if (IsControl(d))
+                                    if (d < FirstUnescapedCharacter)
                                     {
                                         throw new ParseException("Unrecognized token.", i, ParseError.InvalidToken);
                                     }
@@ -479,38 +484,6 @@ internal sealed class Tokenizer
     }
 
     private char Peek(int i) => i + 1 >= _input.Length ? (char)0 : _input[i + 1];
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsControl(char c)
-    {
-        // PERF: Use of char.IsControl leads to calls to JIT_GetSharedNonGCStaticBase__PatchTLSLabel
-        //       which adds up to ~5% of CPU usage when parsing 68K Bonsai trees. We inline some of
-        //       the implementation here to eliminate this cost. For commonly used Latin1 characters,
-        //       performance increases up to 3x. For other characters, the path length is longer and
-        //       leads to a 25% performance reduction. Analysis of common inputs (e.g. Bonsai trees)
-        //       shows that non-Latin1 characters are used for less than 1% of input characters. We
-        //       would break even with char.IsControl at:
-        //
-        //         0.35 * Latin1 = 1.25 * non-Latin1
-        //
-        //       which amounts to approximately a ratio of 1 non-Latin1 to 3.6 Latin1. If the ratio
-        //       ever changes significantly, we can decide on specializations of the implementation.
-
-        if (c <= '\x00ff')
-        {
-            return c is <= '\x001f' or >= '\x007f' and <= '\x009f';
-        }
-
-        return IsControlSlow(c);
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static bool IsControlSlow(char c)
-    {
-        // PERF: This method should not be inlined in order to avoid the cost associated with calling
-        //       the static method on char described above.
-        return char.GetUnicodeCategory(c) == UnicodeCategory.Control;
-    }
 
     #endregion
 }

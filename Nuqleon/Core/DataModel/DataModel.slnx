@@ -23,6 +23,7 @@
     <Project Path="Tests.Nuqleon.DataModel.CompilerServices/Tests.Nuqleon.DataModel.CompilerServices.csproj" />
     <Project Path="Tests.Nuqleon.DataModel.Serialization.Binary/Tests.Nuqleon.DataModel.Serialization.Binary.csproj" />
     <Project Path="Tests.Nuqleon.DataModel.Serialization.Json/Tests.Nuqleon.DataModel.Serialization.Json.csproj" />
+    <Project Path="Tests.Nuqleon.DataModel.Serialization.Json.SystemTextJson/Tests.Nuqleon.DataModel.Serialization.Json.SystemTextJson.csproj" />
     <Project Path="Tests.Nuqleon.DataModel/Tests.Nuqleon.DataModel.csproj" />
   </Folder>
 </Solution>

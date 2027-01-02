@@ -166,7 +166,7 @@ public abstract class DataSerializer
         {
             SerializeCore(value, serialized);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (IsJsonException(ex))
         {
             throw SerializeError(ex);
         }
@@ -190,7 +190,7 @@ public abstract class DataSerializer
         {
             return DeserializeCore<T>(serialized);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (IsJsonException(ex))
         {
             throw DeserializeError(ex);
         }
@@ -222,12 +222,17 @@ public abstract class DataSerializer
         return MappingContractResolver.Instance;
     }
 
-    internal static Exception SerializeError(JsonException ex) =>
+    /// <summary>
+    /// Checks whether the exception is about the JSON or the value, for any of the two implementations.
+    /// </summary>
+    internal static bool IsJsonException(Exception ex) => ex is JsonException or System.Text.Json.JsonException;
+
+    internal static Exception SerializeError(Exception ex) =>
         new DataSerializerException(
             "The object cannot be serialized. Please check the inner exception.",
             ex);
 
-    internal static Exception DeserializeError(JsonException ex) =>
+    internal static Exception DeserializeError(Exception ex) =>
         new DataSerializerException(
             "The object cannot be deserialized. Please check the inner exception.",
             ex);
