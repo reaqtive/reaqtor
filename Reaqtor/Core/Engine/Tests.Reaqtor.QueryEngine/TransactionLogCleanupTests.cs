@@ -138,6 +138,30 @@ public class TransactionLogCleanupTests : PhysicalTimeEngineTest
     }
 
     [TestMethod]
+    public async Task Checkpoint_WhileCleanupIsRunning_EndsWhenEngineIsUnloaded()
+    {
+        var kvs = new SlowCleanupStore();
+
+        await using var qe = CreateQueryEngine(kvs);
+
+        await SubscribeAsync(qe, s_sub1);
+
+        using var hold = kvs.HoldNextCleanup();
+        Checkpoint(qe);
+
+        using var writer = new InMemoryStateWriter(new InMemoryStateStore("next"), CheckpointKind.Full);
+        var checkpoint = qe.CheckpointAsync(writer);
+
+        Assert.IsFalse(checkpoint.IsCompleted);
+
+        // The cleanup is still running, so only the unload can end the wait.
+        await qe.UnloadAsync().WaitAsync(Timeout);
+
+        var ex = await Assert.ThrowsExactlyAsync<EngineUnloadedException>(() => checkpoint.WaitAsync(Timeout));
+        Assert.IsInstanceOfType<OperationCanceledException>(ex.InnerException);
+    }
+
+    [TestMethod]
     public async Task Recover_FromStoreWithTooLowHeldCount_KeepsLoggedOperations()
     {
         var kvs = new SlowCleanupStore();

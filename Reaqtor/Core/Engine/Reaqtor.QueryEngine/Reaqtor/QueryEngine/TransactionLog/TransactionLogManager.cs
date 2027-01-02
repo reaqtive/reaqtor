@@ -221,15 +221,10 @@ internal sealed class TransactionLogManager : IDisposable
     /// <see cref="SnapshotAsync"/> has to wait for the cleanup too, but it runs while the engine is paused. Calling this method before
     /// pausing keeps the pause short.
     /// </remarks>
-    public Task WaitForCleanupAsync(CancellationToken token)
+    public async Task WaitForCleanupAsync(CancellationToken token)
     {
-        return WaitAsync().WaitAsync(token);
-
-        async Task WaitAsync()
+        using (await _lock.EnterAsync(token).ConfigureAwait(false))
         {
-            using (await _lock.EnterAsync().ConfigureAwait(false))
-            {
-            }
         }
     }
 
