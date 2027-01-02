@@ -20,41 +20,10 @@ using JsonExpression = Nuqleon.Json.Expressions.Expression;
 namespace Tests.Nuqleon.DataModel.Serialization.Json;
 
 [TestClass]
-public class ExpressionJsonConverterTests
+public class ExpressionTests
 {
     [TestMethod]
-    public void ExpressionJsonConverter_CanConvert()
-    {
-        var ejc = GetConverter();
-
-        var tru = new[]
-        {
-            typeof(Expression),
-            typeof(BinaryExpression),
-            typeof(ExpressionSlim),
-            typeof(BinaryExpressionSlim),
-        };
-
-        var fls = new[]
-        {
-            typeof(int),
-            typeof(DateTime),
-            typeof(string),
-        };
-
-        foreach (var t in tru)
-        {
-            Assert.IsTrue(ejc.CanConvert(t));
-        }
-
-        foreach (var f in fls)
-        {
-            Assert.IsFalse(ejc.CanConvert(f));
-        }
-    }
-
-    [TestMethod]
-    public void ExpressionJsonConverter_Roundtrip_Expression()
+    public void Roundtrip_Expression()
     {
         var c = Expression.Constant(42);
 
@@ -70,7 +39,7 @@ public class ExpressionJsonConverterTests
     }
 
     [TestMethod]
-    public void ExpressionJsonConverter_Roundtrip_ExpressionSlim()
+    public void Roundtrip_ExpressionSlim()
     {
         var c = Expression.Constant(42).ToExpressionSlim();
 
@@ -83,14 +52,6 @@ public class ExpressionJsonConverterTests
 
         Assert.IsNotNull(res);
         Assert.AreEqual(42, res.Value.Reduce(typeof(int)));
-    }
-
-    private static ExpressionJsonConverter GetConverter()
-    {
-        var ser = new SerializationHelper(new Version(0, 9, 0, 0));
-
-        var ejc = new ExpressionJsonConverter(ser.ExpressionSerializer);
-        return ejc;
     }
 
     #region Expression serialization helpers
@@ -113,8 +74,6 @@ public class ExpressionJsonConverterTests
         }
 
         public DataSerializer DataSerializer { get; }
-
-        public IExpressionSerializer ExpressionSerializer => _bonsaiSerializer;
 
         public Func<object, JsonExpression> SerializeConstantFactory(Type type)
         {

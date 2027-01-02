@@ -2,14 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT License.
 // See the LICENSE file in the project root for more information.
 
-#define USE_POOL
-
 using System.Diagnostics;
 using System.Linq.Expressions;
-using System.Text;
 using System.Text.Json;
-
-using Newtonsoft.Json;
 
 namespace Nuqleon.DataModel.Serialization.Json;
 
@@ -19,32 +14,14 @@ namespace Nuqleon.DataModel.Serialization.Json;
 public sealed class JsonDataSerializer : DataSerializer
 {
     /// <summary>
-    /// Name of the <see cref="AppContext"/> switch that selects the implementation using System.Text.Json for new instances.
-    /// </summary>
-    /// <remarks>
-    /// This exists to compare both implementations, until the one using Newtonsoft.Json gets removed.
-    /// </remarks>
-    private const string UseSystemTextJsonSwitch = "Nuqleon.DataModel.Serialization.Json.UseSystemTextJson";
-
-    /// <summary>
     /// Default cache buffer size.
     /// </summary>
     private const int DEFAULT_CACHE_BUFFER_SIZE = 1024;
 
     /// <summary>
-    /// The cache buffer size which is used for StreamReader and StreamWriter.
-    /// </summary>
-    private readonly int _cacheBufferSize;
-
-    /// <summary>
-    /// The implementation using System.Text.Json.
+    /// The underlying JSON serializer.
     /// </summary>
     private readonly SystemTextJsonSerializer _systemTextJson;
-
-    /// <summary>
-    /// Indicates whether streams, text readers, and text writers use the implementation using System.Text.Json.
-    /// </summary>
-    private readonly bool _useSystemTextJson = AppContext.TryGetSwitch(UseSystemTextJsonSwitch, out var enabled) && enabled;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JsonDataSerializer" /> class without support for expression serialization.
@@ -60,7 +37,6 @@ public sealed class JsonDataSerializer : DataSerializer
     /// <param name="cacheBufferSize">Size of the cache buffer.</param>
     public JsonDataSerializer(int cacheBufferSize)
     {
-        _cacheBufferSize = cacheBufferSize;
         _systemTextJson = new SystemTextJsonSerializer(converters: null, expressionConverter: null, includePrivate: false, cacheBufferSize);
     }
 
@@ -106,16 +82,9 @@ public sealed class JsonDataSerializer : DataSerializer
         int cacheBufferSize,
         bool includePrivate,
         params DataConverter[] converters)
-#pragma warning disable 618
-        : base(includePrivate, converters)
-#pragma warning restore 618
     {
         ArgumentNullException.ThrowIfNull(expressionSerializer);
 
-        var expressionConverter = new ExpressionJsonConverter(expressionSerializer);
-        Serializer.Converters.Add(expressionConverter);
-
-        _cacheBufferSize = cacheBufferSize;
         _systemTextJson = new SystemTextJsonSerializer(converters, new ExpressionConverterFactory(expressionSerializer), includePrivate, cacheBufferSize);
     }
 
@@ -133,49 +102,11 @@ public sealed class JsonDataSerializer : DataSerializer
         int cacheBufferSize,
         bool includePrivate,
         params DataConverter[] converters)
-#pragma warning disable 618
-        : base(includePrivate, converters)
-#pragma warning restore 618
     {
         ArgumentNullException.ThrowIfNull(serializeExpression);
         ArgumentNullException.ThrowIfNull(deserializeExpression);
 
-        var expressionConverter = new ExpressionJsonConverter(serializeExpression, deserializeExpression);
-        Serializer.Converters.Add(expressionConverter);
-
-        _cacheBufferSize = cacheBufferSize;
         _systemTextJson = new SystemTextJsonSerializer(converters, new ExpressionConverterFactory(serializeExpression, deserializeExpression), includePrivate, cacheBufferSize);
-    }
-
-    // PERF: Consider direct conversions with the Nuqleon.Json object model through:
-    //       - a Nuqleon.Json tokenizer wrapped in a JsonTextReader
-    //       - a JsonTextWriter wrapped in a Nuqleon.Json printing visitor
-
-    /// <summary>
-    /// Serializes the specified value.
-    /// </summary>
-    /// <typeparam name="T">Type of the value.</typeparam>
-    /// <param name="value">The value.</param>
-    /// <param name="writer">The JSON writer to write to.</param>
-    /// <exception cref="ArgumentNullException">The JSON writer is not allowed to be null.</exception>
-    /// <exception cref="DataSerializerException">The object cannot be serialized. Please check the inner exception.</exception>
-    public void SerializeTo<T>(T value, JsonWriter writer)
-    {
-        // COMPAT: Users of DataSerializer tend to use reflection to discover the Serialize<T>
-        //         method on the runtime type of a serializer, for late bound calls. To avoid
-        //         breaking these with ambiguous matches during a call to GetMethod, we use a
-        //         suffix in the method name.
-
-        ArgumentNullException.ThrowIfNull(writer);
-
-        try
-        {
-            Serializer.Serialize(writer, value);
-        }
-        catch (Exception ex) when (IsJsonException(ex))
-        {
-            throw SerializeError(ex);
-        }
     }
 
     /// <summary>
@@ -197,23 +128,11 @@ public sealed class JsonDataSerializer : DataSerializer
 
         try
         {
-            if (_useSystemTextJson)
+            // NB: This has always closed the writer.
+            using (writer)
             {
-                // NB: The other implementation closes the writer as well.
-                using (writer)
-                {
-                    _systemTextJson.Serialize(value, writer);
-                }
-
-                return;
+                _systemTextJson.Serialize(value, writer);
             }
-
-#if USE_POOL
-            using var jsonWriter = new JsonTextWriter(writer) { ArrayPool = CharArrayPool.Instance };
-#else
-            using var jsonWriter = new JsonTextWriter(writer);
-#endif
-            Serializer.Serialize(jsonWriter, value);
         }
         catch (Exception ex) when (IsJsonException(ex))
         {
@@ -230,8 +149,8 @@ public sealed class JsonDataSerializer : DataSerializer
     /// <exception cref="ArgumentNullException">The JSON writer is not allowed to be null.</exception>
     /// <exception cref="DataSerializerException">The object cannot be serialized. Please check the inner exception.</exception>
     /// <remarks>
-    /// This method always uses System.Text.Json. The options of the writer determine how strings are escaped, except in
-    /// expressions. These are written exactly as the expression serializer returned them, including any white space.
+    /// The options of the writer determine how strings are escaped, except in expressions. These are written exactly as
+    /// the expression serializer returned them, including any white space.
     /// </remarks>
     public void SerializeTo<T>(T value, Utf8JsonWriter writer)
     {
@@ -257,7 +176,7 @@ public sealed class JsonDataSerializer : DataSerializer
     /// </returns>
     /// <exception cref="DataSerializerException">The object cannot be deserialized. Please check the inner exception.</exception>
     /// <remarks>
-    /// This method always uses System.Text.Json. The options of the reader determine whether comments are allowed.
+    /// The options of the reader determine whether comments are allowed.
     /// Values without a static type, such as members declared as <see cref="object"/>, keep strings that look like dates
     /// as strings. The overloads that read from a stream or a text reader turn these into <see cref="DateTime"/> values.
     /// </remarks>
@@ -284,7 +203,7 @@ public sealed class JsonDataSerializer : DataSerializer
     /// <exception cref="ArgumentNullException">The type is not allowed to be null.</exception>
     /// <exception cref="DataSerializerException">The object cannot be deserialized. Please check the inner exception.</exception>
     /// <remarks>
-    /// This method always uses System.Text.Json. The options of the reader determine whether comments are allowed.
+    /// The options of the reader determine whether comments are allowed.
     /// Values without a static type, such as members declared as <see cref="object"/>, keep strings that look like dates
     /// as strings. The overloads that read from a stream or a text reader turn these into <see cref="DateTime"/> values.
     /// </remarks>
@@ -295,35 +214,6 @@ public sealed class JsonDataSerializer : DataSerializer
         try
         {
             return _systemTextJson.Deserialize(ref reader, type);
-        }
-        catch (Exception ex) when (IsJsonException(ex))
-        {
-            throw DeserializeError(ex);
-        }
-    }
-
-    /// <summary>
-    /// Deserializes the serialized stream.
-    /// </summary>
-    /// <typeparam name="T">Type of the serialized object.</typeparam>
-    /// <param name="reader">The JSON reader to read from.</param>
-    /// <returns>
-    /// A deserialized object.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">The JSON reader is not allowed to be null.</exception>
-    /// <exception cref="DataSerializerException">The object cannot be deserialized. Please check the inner exception.</exception>
-    public T DeserializeFrom<T>(JsonReader reader)
-    {
-        // COMPAT: Users of DataSerializer tend to use reflection to discover the Deserialize<T>
-        //         method on the runtime type of a serializer, for late bound calls. To avoid
-        //         breaking these with ambiguous matches during a call to GetMethod, we use a
-        //         suffix in the method name.
-
-        ArgumentNullException.ThrowIfNull(reader);
-
-        try
-        {
-            return Serializer.Deserialize<T>(reader);
         }
         catch (Exception ex) when (IsJsonException(ex))
         {
@@ -352,21 +242,11 @@ public sealed class JsonDataSerializer : DataSerializer
 
         try
         {
-            if (_useSystemTextJson)
+            // NB: This has always closed the reader.
+            using (reader)
             {
-                // NB: The other implementation closes the reader as well.
-                using (reader)
-                {
-                    return _systemTextJson.Deserialize<T>(reader);
-                }
+                return _systemTextJson.Deserialize<T>(reader);
             }
-
-#if USE_POOL
-            using var jsonReader = new JsonTextReader(reader) { ArrayPool = CharArrayPool.Instance };
-#else
-            using var jsonReader = new JsonTextReader(reader);
-#endif
-            return Serializer.Deserialize<T>(jsonReader);
         }
         catch (Exception ex) when (IsJsonException(ex))
         {
@@ -384,28 +264,7 @@ public sealed class JsonDataSerializer : DataSerializer
     {
         Debug.Assert(serialized != null, "Stream is not allowed to be null.");
 
-        if (_useSystemTextJson)
-        {
-            _systemTextJson.Serialize(value, serialized);
-            return;
-        }
-
-        StreamWriter sw = null;
-        try
-        {
-            sw = new StreamWriter(serialized, Encoding.UTF8, _cacheBufferSize, leaveOpen: true);
-#if USE_POOL
-            using var jsonWriter = new JsonTextWriter(sw) { ArrayPool = CharArrayPool.Instance };
-#else
-            using var jsonWriter = new JsonTextWriter(sw);
-#endif
-            sw = null;
-            Serializer.Serialize(jsonWriter, value);
-        }
-        finally
-        {
-            sw?.Dispose();
-        }
+        _systemTextJson.Serialize(value, serialized);
     }
 
     /// <summary>
@@ -420,26 +279,6 @@ public sealed class JsonDataSerializer : DataSerializer
     {
         Debug.Assert(serialized != null, "Stream is not allowed to be null.");
 
-        if (_useSystemTextJson)
-        {
-            return _systemTextJson.Deserialize<T>(serialized);
-        }
-
-        StreamReader sr = null;
-        try
-        {
-            sr = new StreamReader(serialized, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, bufferSize: _cacheBufferSize, leaveOpen: true);
-#if USE_POOL
-            using var jsonReader = new JsonTextReader(sr) { ArrayPool = CharArrayPool.Instance };
-#else
-            using var jsonReader = new JsonTextReader(sr);
-#endif
-            sr = null;
-            return Serializer.Deserialize<T>(jsonReader);
-        }
-        finally
-        {
-            sr?.Dispose();
-        }
+        return _systemTextJson.Deserialize<T>(serialized);
     }
 }

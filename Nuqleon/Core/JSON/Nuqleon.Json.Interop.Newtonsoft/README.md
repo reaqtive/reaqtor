@@ -2,7 +2,7 @@
 
 Provides interoperability with `Newtonsoft.Json` using `JsonReader` and `JsonWriter` implementations.
 
-> **Note:** This assembly was introduced to provide interoperability between the lightweight `Nuqleon.Json.Expressions` object model and the `Newtonsoft.Json` object model, without having to go through intermediate string representations.
+> **Note:** This assembly was introduced to provide interoperability between the lightweight `Nuqleon.Json.Expressions` object model and the `Newtonsoft.Json` object model, without having to go through intermediate string representations. The data model serializer and the Reaqtor libraries used this assembly in the past. They now use [`Nuqleon.Json.Interop.SystemTextJson`](../Nuqleon.Json.Interop.SystemTextJson) or `System.Text.Json` directly.
 
 ## JsonExpressionReader
 

@@ -164,12 +164,10 @@ public class DataSerializerCompatibilityTests
             Assert.ThrowsExactly<DataSerializerException>(() => serializer.Deserialize<List<LargeEntity>>(stream), stream.ToString());
         }
 
-#if SYSTEM_TEXT_JSON
         foreach (var stream in GetStreams(Encoding.UTF8.GetBytes(json + " 1")))
         {
             Assert.ThrowsExactly<DataSerializerException>(() => serializer.Deserialize<List<LargeEntity>>(stream), stream.ToString());
         }
-#endif
     }
 
     [TestMethod]

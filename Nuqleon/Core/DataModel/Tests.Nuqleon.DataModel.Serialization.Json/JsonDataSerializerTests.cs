@@ -14,31 +14,20 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using Newtonsoft.Json.Linq;
-
 using Nuqleon.DataModel.Serialization.Json;
 
 namespace Nuqleon.DataModel.Serialization.JsonTest;
 
 /// <summary>
-/// Tests that are specific to the implementation using System.Text.Json. The overloads that take a type of
-/// Newtonsoft.Json always use the other implementation, so these can be used to compare them.
+/// Tests for types and values that are not in the golden files, and for the methods of <see cref="JsonDataSerializer"/>.
 /// </summary>
 [TestClass]
-public class SystemTextJsonTests
+public class JsonDataSerializerTests
 {
     private static readonly JsonDataSerializer s_serializer = new();
 
     [TestMethod]
-    public void UsesSystemTextJson()
-    {
-        // NB: If this fails, all tests in this project test the wrong implementation.
-        var ex = Assert.ThrowsExactly<DataSerializerException>(() => Read<int>("x"));
-        Assert.IsInstanceOfType<System.Text.Json.JsonException>(ex.InnerException);
-    }
-
-    [TestMethod]
-    public void Compare_Numbers()
+    public void Roundtrip_Numbers()
     {
         var random = new Random(1983);
         var bytes = new byte[8];
@@ -47,41 +36,40 @@ public class SystemTextJsonTests
         {
             random.NextBytes(bytes);
 
-            Compare(BitConverter.ToDouble(bytes));
-            Compare(BitConverter.ToSingle(bytes));
-            Compare(random.Next(-1000, 1000) / 8.0);
-            Compare(new decimal(random.Next(), random.Next(), random.Next(), random.Next(2) == 0, (byte)random.Next(29)));
-            Compare(new TimeOnly(random.NextInt64(TimeOnly.MaxValue.Ticks)));
-            Compare(new DateTime(random.NextInt64(DateTime.MaxValue.Ticks), (DateTimeKind)random.Next(2)));
+            AssertRoundtrip(BitConverter.ToDouble(bytes));
+            AssertRoundtrip(BitConverter.ToSingle(bytes));
+            AssertRoundtrip(random.Next(-1000, 1000) / 8.0);
+            AssertRoundtrip(new decimal(random.Next(), random.Next(), random.Next(), random.Next(2) == 0, (byte)random.Next(29)));
+            AssertRoundtrip(new TimeOnly(random.NextInt64(TimeOnly.MaxValue.Ticks)));
+            AssertRoundtrip(new DateTime(random.NextInt64(DateTime.MaxValue.Ticks), (DateTimeKind)random.Next(2)));
         }
     }
 
     [TestMethod]
-    public void Compare_Strings()
+    public void Roundtrip_Strings()
     {
-        // NB: The text can differ, but each implementation has to read what the other one wrote.
         for (var c = 0; c <= char.MaxValue; c++)
         {
             if (!char.IsSurrogate((char)c))
             {
-                AssertCompatible($"a{(char)c}b");
+                AssertString($"a{(char)c}b");
             }
         }
 
         for (var c = 0x10000; c <= 0x10FFFF; c += 0x101)
         {
-            AssertCompatible(char.ConvertFromUtf32(c));
+            AssertString(char.ConvertFromUtf32(c));
         }
 
         // NB: Half of a surrogate pair has no representation in UTF-8.
         Assert.AreEqual("a\uFFFDb", ReadStream<string>(WriteStream("a\uD83Db")));
 
-        static void AssertCompatible(string value)
+        static void AssertString(string value)
         {
-            var json = Write(value);
-            Assert.AreEqual(value, ReadOther<string>(json));
-            Assert.AreEqual(value, Read<string>(json));
-            Assert.AreEqual(value, Read<string>(WriteOther(value)));
+            Assert.AreEqual(value, Read<string>(Write(value)));
+
+            // NB: Other versions can escape other characters.
+            Assert.AreEqual(value, Read<string>("\"" + string.Concat(value.Select(c => $"\\u{(int)c:x4}")) + "\""));
         }
     }
 
@@ -100,18 +88,22 @@ public class SystemTextJsonTests
     [TestMethod]
     public void Untyped_Dates()
     {
-        foreach (var text in new[] { "2014-07-18T12:34:04", "2014-07-18T12:34:04Z", "2014-07-18T12:34:04.1234567", "2014-07-18T12:34:04+02:00", "2014-07-18", "2014-07-18 12:34:04", "2014-07-18T12:34", "2014-07-18T12:34:99", "0000-00-00T00:00:00", "abcdefghijTklmnopqr" })
+        // NB: Newtonsoft.Json turned text into a date in the same cases.
+        AssertDate("2014-07-18T12:34:04", new DateTime(2014, 7, 18, 12, 34, 4));
+        AssertDate("2014-07-18T12:34:04Z", new DateTime(2014, 7, 18, 12, 34, 4, DateTimeKind.Utc));
+        AssertDate("2014-07-18T12:34:04.1234567", new DateTime(2014, 7, 18, 12, 34, 4).AddTicks(1234567));
+        AssertDate("2014-07-18T12:34:04+02:00", new DateTime(2014, 7, 18, 10, 34, 4, DateTimeKind.Utc).ToLocalTime());
+
+        foreach (var text in new[] { "2014-07-18", "2014-07-18 12:34:04", "2014-07-18T12:34", "2014-07-18T12:34:99", "0000-00-00T00:00:00", "abcdefghijTklmnopqr" })
         {
-            var json = $"\"{text}\"";
-            var expected = ReadOther<object>(json);
-            var actual = Read<object>(json);
+            Assert.AreEqual(text, Read<object>($"\"{text}\""));
+        }
 
+        static void AssertDate(string text, DateTime expected)
+        {
+            var actual = Assert.IsInstanceOfType<DateTime>(Read<object>($"\"{text}\""), text);
             Assert.AreEqual(expected, actual, text);
-
-            if (expected is DateTime date)
-            {
-                Assert.AreEqual(date.Kind, ((DateTime)actual).Kind, text);
-            }
+            Assert.AreEqual(expected.Kind, actual.Kind, text);
         }
     }
 
@@ -131,14 +123,11 @@ public class SystemTextJsonTests
     public void Collections_ExistingInstance()
     {
         // NB: Elements are added to the collections made by the constructor.
-        const string json = """{"list":[1],"map":{"b":2},"settable":[3]}""";
+        var value = Read<ExistingCollections>("""{"list":[1],"map":{"b":2},"settable":[3]}""");
 
-        foreach (var value in new[] { Read<ExistingCollections>(json), ReadOther<ExistingCollections>(json) })
-        {
-            CollectionAssert.AreEqual(new[] { 0, 1 }, value.List);
-            Assert.HasCount(2, value.Map);
-            CollectionAssert.AreEqual(new[] { 0, 3 }, value.Settable);
-        }
+        CollectionAssert.AreEqual(new[] { 0, 1 }, value.List);
+        Assert.HasCount(2, value.Map);
+        CollectionAssert.AreEqual(new[] { 0, 3 }, value.Settable);
     }
 
     [TestMethod]
@@ -197,7 +186,6 @@ public class SystemTextJsonTests
         foreach (var value in new[] { BigInteger.Zero, BigInteger.MinusOne, BigInteger.Pow(10, 100), -BigInteger.Pow(10, 100) })
         {
             AssertRoundtrip(value, value.ToString(CultureInfo.InvariantCulture));
-            Compare(value);
         }
 
         foreach (var json in new[] { "1.0", "1e2", "\"1\"", "null", "[]" })
@@ -219,15 +207,14 @@ public class SystemTextJsonTests
     [TestMethod]
     public void Unsupported()
     {
-        // NB: The other implementation keeps the data in these. Writing an empty value would lose it without notice.
+        // NB: Writing an empty value for these would lose the data without notice.
         AssertNotSupported(new InvalidOperationException("Oops"));
         AssertNotSupported(typeof(int).GetMethod("ToString", Type.EmptyTypes));
         AssertNotSupported(new Action(Unsupported));
         AssertNotSupported(new Dynamic());
-        AssertNotSupported(new JObject { ["a"] = 1 });
-        AssertNotSupported(new JArray(1));
-        AssertNotSupported(new JValue(1));
-        AssertNotSupported(new Dictionary<string, object> { ["a"] = new JValue(1) });
+        AssertNotSupported(new Newtonsoft.Json.Linq.JObject { ["a"] = 1 });
+        AssertNotSupported(new Newtonsoft.Json.Linq.JArray { 1 });
+        AssertNotSupported(new Dictionary<string, object> { ["a"] = new Newtonsoft.Json.Linq.JArray { 1 } });
         AssertNotSupported(new Dictionary<string, object> { ["a"] = new InvalidOperationException("Oops") });
 
         Assert.ThrowsExactly<NotSupportedException>(() => Read<InvalidOperationException>("{}"));
@@ -239,14 +226,14 @@ public class SystemTextJsonTests
     [TestMethod]
     public void MaxDepth_Objects()
     {
-        // NB: Anything that can be written has to be readable, by both implementations.
-        var json = Write(CreateNodes(64));
-        Assert.IsNotNull(Read<Node>(json));
-        Assert.IsNotNull(ReadOther<Node>(json));
+        // NB: Anything that can be written has to be readable.
+        Assert.AreEqual(CreateJson(64), Write(CreateNodes(64)));
+        Assert.IsNotNull(Read<Node>(CreateJson(64)));
 
         Assert.ThrowsExactly<DataSerializerException>(() => Write(CreateNodes(65)));
-        Assert.ThrowsExactly<DataSerializerException>(() => Read<Node>(WriteOther(CreateNodes(65))));
-        Assert.ThrowsExactly<DataSerializerException>(() => ReadOther<Node>(WriteOther(CreateNodes(65))));
+        Assert.ThrowsExactly<DataSerializerException>(() => Read<Node>(CreateJson(65)));
+
+        static string CreateJson(int depth) => string.Concat(Enumerable.Repeat("{\"next\":", depth)) + "null" + new string('}', depth);
 
         static Node CreateNodes(int depth)
         {
@@ -321,13 +308,12 @@ public class SystemTextJsonTests
     public void Members()
     {
         Assert.AreEqual(0, Read<MemberKinds>("""{"private set":1}""").PrivateSet);
-        Assert.AreEqual(0, ReadOther<MemberKinds>("""{"private set":1}""").PrivateSet);
 
         // NB: Required members can be missing, for example if a member gets added after saving a checkpoint.
         Assert.AreEqual(0, Read<MemberKinds>("{}").Required);
 
-        Compare(new MemberKinds { Required = 1, Field = 2 });
-        Compare(new DerivedKinds { Required = 1, Field = 2, DerivedField = 3, DerivedProperty = 4 });
+        AssertRoundtrip(new MemberKinds { Required = 1, Field = 2 }, """{"field":2,"private set":0,"required":1}""");
+        AssertRoundtrip(new DerivedKinds { Required = 1, Field = 2, DerivedField = 3, DerivedProperty = 4 }, """{"derived field":3,"field":2,"derived property":4,"private set":0,"required":1}""");
     }
 
     [TestMethod]
@@ -413,17 +399,17 @@ public class SystemTextJsonTests
         }
     }
 
-    private static void Compare<T>(T value)
+    private static void AssertRoundtrip<T>(T value)
     {
         var json = Write(value);
-        Assert.AreEqual(WriteOther(value), json);
-        Assert.AreEqual(json, Write(Read<T>(json)));
+        var result = Read<T>(json);
+        Assert.AreEqual(value, result, json);
+        Assert.AreEqual(json, Write(result));
     }
 
     private static void AssertRoundtrip<T>(T value, string json)
     {
         Assert.AreEqual(json, Write(value));
-        Assert.AreEqual(json, WriteOther(value));
         Assert.AreEqual(json, Write(Read<T>(json)));
     }
 
@@ -435,15 +421,6 @@ public class SystemTextJsonTests
     }
 
     private static T Read<T>(string json) => s_serializer.DeserializeFrom<T>(new StringReader(json));
-
-    private static string WriteOther<T>(T value)
-    {
-        var writer = new StringWriter();
-        s_serializer.SerializeTo(value, new Newtonsoft.Json.JsonTextWriter(writer));
-        return writer.ToString();
-    }
-
-    private static T ReadOther<T>(string json) => s_serializer.DeserializeFrom<T>(new Newtonsoft.Json.JsonTextReader(new StringReader(json)));
 
     private static byte[] WriteStream<T>(T value)
     {

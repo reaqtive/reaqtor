@@ -3,9 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using System.Linq.Expressions;
-
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
+using System.Text.Json;
 
 namespace Nuqleon.DataModel.Serialization.Json;
 
@@ -18,52 +16,27 @@ public abstract class DataSerializer
     /// Creates a new serializer instance.
     /// </summary>
     protected DataSerializer()
-        : this([])
     {
     }
 
     /// <summary>
     /// Creates a new serializer instance.
     /// </summary>
-    /// <param name="converters">Custom converters to use during serialization and deserialization.</param>
+    /// <param name="converters">Not used. A derived class has to apply the converters.</param>
+    [Obsolete("The base class does not use converters, please use the constructor without parameters.")]
     protected DataSerializer(DataConverter[] converters)
-        : this(CreateContractResolver(includePrivate: false), converters)
     {
     }
 
     /// <summary>
     /// Creates a new serializer instance.
     /// </summary>
-    /// <param name="includePrivate">If true, private members are included in serialization.</param>
-    /// <param name="converters">Custom converters to use during serialization and deserialization.</param>
-    [Obsolete("Private reflection is no longer supported, please use alternative constructor.")]
+    /// <param name="includePrivate">Not used. A derived class has to decide which members to include.</param>
+    /// <param name="converters">Not used. A derived class has to apply the converters.</param>
+    [Obsolete("The base class does not use these settings, please use the constructor without parameters.")]
     protected DataSerializer(bool includePrivate, params DataConverter[] converters)
-        : this(CreateContractResolver(includePrivate), converters)
     {
     }
-
-    private DataSerializer(IContractResolver resolver, DataConverter[] converters)
-    {
-        var settings = new JsonSerializerSettings
-        {
-            ContractResolver = resolver
-        };
-
-        Serializer = JsonSerializer.Create(settings);
-
-        if (converters != null)
-        {
-            foreach (var converter in converters)
-            {
-                Serializer.Converters.Add(converter.Converter);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Gets the underlying JSON serializer.
-    /// </summary>
-    protected JsonSerializer Serializer { get; }
 
     /// <summary>
     /// Creates an instance of the data serializer, with support for expression serialization.
@@ -212,20 +185,10 @@ public abstract class DataSerializer
     /// <returns>An instance of deserialized object.</returns>
     protected abstract T DeserializeCore<T>(Stream serialized);
 
-    private static IContractResolver CreateContractResolver(bool includePrivate)
-    {
-        if (includePrivate)
-        {
-            return MappingContractResolver.IncludePrivate;
-        }
-
-        return MappingContractResolver.Instance;
-    }
-
     /// <summary>
-    /// Checks whether the exception is about the JSON or the value, for any of the two implementations.
+    /// Checks whether the exception is about the JSON or the value.
     /// </summary>
-    internal static bool IsJsonException(Exception ex) => ex is JsonException or System.Text.Json.JsonException;
+    internal static bool IsJsonException(Exception ex) => ex is JsonException;
 
     internal static Exception SerializeError(Exception ex) =>
         new DataSerializerException(

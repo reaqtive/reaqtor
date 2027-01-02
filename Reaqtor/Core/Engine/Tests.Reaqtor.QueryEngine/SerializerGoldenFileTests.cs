@@ -22,6 +22,11 @@ public class SerializerGoldenFileTests
 {
     private const string FileName = "Serializer.txt";
 
+    /// <summary>
+    /// The cases for which older versions, which used Newtonsoft.Json, wrote something else.
+    /// </summary>
+    private const string OldFileName = "Serializer.Old.txt";
+
     [TestMethod]
     public void GoldenFile_Write()
     {
@@ -32,12 +37,19 @@ public class SerializerGoldenFileTests
     public void GoldenFile_Read()
     {
         var golden = GoldenFile.Read(FileName);
+        var old = GoldenFile.Read(OldFileName);
 
         foreach (var c in GetCases())
         {
             // NB: Writing the value again shows that reading did not lose anything. Do not compare with the golden file
             //     itself, because it can contain the assembly versions of another target framework.
             Assert.AreEqual(c.Write(), c.ReadAndWrite(golden[c.Name]), c.Name);
+
+            if (old.TryGetValue(c.Name, out var oldText))
+            {
+                Assert.AreNotEqual(golden[c.Name], oldText, $"{c.Name} is no longer different. Remove it from {OldFileName}.");
+                Assert.AreEqual(c.Write(), c.ReadAndWrite(oldText), c.Name);
+            }
         }
     }
 

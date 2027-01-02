@@ -42,7 +42,8 @@ internal static partial class GoldenFile
 
     /// <summary>
     /// Asserts that the golden file has exactly the specified cases. If not, the actual cases are written to a file
-    /// that can replace the golden file when the change is intended.
+    /// that can replace the golden file when the change is intended. In that case, move the old lines to the matching
+    /// "*.Old.txt" file, so the tests keep checking that existing checkpoints can be read.
     /// </summary>
     /// <param name="fileName">The name of the golden file.</param>
     /// <param name="actual">The actual cases.</param>
@@ -70,7 +71,7 @@ internal static partial class GoldenFile
             File.WriteAllText(path, string.Concat(actualCases.Select(kv => kv.Key + Separator + kv.Value + "\n")));
 
             var first = differences[0];
-            Assert.Fail($"{differences.Length} case(s) differ from {fileName}: {string.Join(", ", differences.Take(10))}.\nFirst expected: {expectedCases.GetValueOrDefault(first)}\nFirst actual:   {actualCases.GetValueOrDefault(first)}\nAll actual cases: {path}");
+            Assert.Fail($"{differences.Length} case(s) differ from {fileName}: {string.Join(", ", differences.Take(10))}.\nFirst expected: {expectedCases.GetValueOrDefault(first)}\nFirst actual:   {actualCases.GetValueOrDefault(first)}\nAll actual cases: {path}\nIf the change is intended, move the old lines to the matching *.Old.txt file, so the tests still read them.");
         }
 
         string Normalize(string value) => value == null || !ignoreAssemblyVersions ? value : AssemblyVersion().Replace(value, ", Version=*, Culture=");

@@ -10,7 +10,6 @@
 
 using System.Linq.Expressions;
 
-using Newtonsoft.Json;
 
 using Nuqleon.DataModel.Serialization.Json;
 
@@ -77,10 +76,8 @@ public partial class DataSerializerTests
         {
             () => json.Deserialize<int>(default(Stream)),
             () => json.DeserializeFrom<int>(default(TextReader)),
-            () => json.DeserializeFrom<int>(default(JsonReader)),
             () => json.Serialize(42, default(Stream)),
             () => json.SerializeTo(42, default(TextWriter)),
-            () => json.SerializeTo(42, default(JsonWriter)),
         };
 #pragma warning restore IDE0034 // Simplify 'default' expression
 
@@ -104,27 +101,6 @@ public partial class DataSerializerTests
 
         var sr = new StringReader(json);
         var res = ser.DeserializeFrom<Person>(sr);
-
-        Assert.AreEqual(p.Name, res.Name);
-        Assert.AreEqual(p.Age, res.Age);
-    }
-
-    [TestMethod]
-    public void DataSerializer_Json_JsonReaderAndWriter()
-    {
-        var p = new Person { Name = "Bart", Age = 21 };
-
-        var ser = (JsonDataSerializer)DataSerializer.Create();
-
-        var sw = new StringWriter();
-        var jw = new JsonTextWriter(sw);
-        ser.SerializeTo(p, jw);
-
-        var json = sw.ToString();
-
-        var sr = new StringReader(json);
-        var jr = new JsonTextReader(sr);
-        var res = ser.DeserializeFrom<Person>(jr);
 
         Assert.AreEqual(p.Name, res.Name);
         Assert.AreEqual(p.Age, res.Age);
