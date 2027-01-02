@@ -12,9 +12,10 @@
 //   - How does the cost grow with the number of inner sequences? Compare Window, where each subscription has
 //     one window open, with GroupBy, where each has ten groups.
 //
-// Differential publishes one event to each subscription first, which changes the state of one inner sequence.
-// Every 20th event also closes the window and opens another, so its result is an average. CheckpointBenchmarks
-// explains why publishing is part of the measurement.
+// Differential publishes one event to each subscription first. With GroupBy, that changes the state of one
+// group. With Window, it changes the event count of the outer subscription and the sum of the open window. Every
+// 20th event also closes the window and opens another, so the result for Window is an average.
+// CheckpointBenchmarks explains why publishing is part of the measurement.
 //
 // The recovery benchmark is in a separate class, because its iteration setup allows only one invocation in
 // each iteration.
@@ -76,9 +77,11 @@ public abstract class HigherOrderBenchmarks
         }
     }
 
-    private protected async Task CheckpointAsync(CheckpointKind kind)
+    private protected Task CheckpointAsync(CheckpointKind kind) => CheckpointAsync(kind, _store);
+
+    private protected async Task CheckpointAsync(CheckpointKind kind, InMemoryStateStore store)
     {
-        using var writer = new InMemoryStateWriter(_store, kind);
+        using var writer = new InMemoryStateWriter(store, kind);
 
         await _engine.CheckpointAsync(writer).ConfigureAwait(false);
     }
@@ -104,7 +107,7 @@ public class HigherOrderCheckpointBenchmarks : HigherOrderBenchmarks
             var count = _store.TryGetItemKeys("Subjects", out var keys) ? keys.Count() : 0;
             Check.Equal(true, count >= Subscriptions * inner, $"number of inner sequences in the checkpoint ({count})");
 
-            await Differential().ConfigureAwait(false);
+            await CheckDifferentialAsync().ConfigureAwait(false);
         }
         catch
         {
@@ -112,6 +115,32 @@ public class HigherOrderCheckpointBenchmarks : HigherOrderBenchmarks
             throw;
         }
     }
+
+    /// <summary>
+    /// Checks that a differential checkpoint writes the state that one event changes, and no other state.
+    /// </summary>
+    private async Task CheckDifferentialAsync()
+    {
+        var store = new InMemoryStateStore("check");
+
+        ChangeState();
+        await CheckpointAsync(CheckpointKind.Differential, store).ConfigureAwait(false);
+
+        //
+        // Window changes the outer subscription and the inner one, which has the sum. GroupBy changes one group.
+        //
+        var (subscriptions, subjects) = Operator == HigherOrderOperator.Window ? (2 * Subscriptions, 0) : (0, Subscriptions);
+
+        Check.Equal(subscriptions, CountItems("SubscriptionsRuntimeState"), "states of subscriptions in a differential checkpoint");
+        Check.Equal(subjects, CountItems("SubjectsRuntimeState"), "states of inner sequences in a differential checkpoint");
+
+        int CountItems(string category) => store.TryGetItemKeys(category, out var keys) ? keys.Count() : 0;
+    }
+
+    /// <summary>
+    /// The value must not be zero, because that does not change the sum of a window.
+    /// </summary>
+    private void ChangeState() => Publish(1);
 
     [GlobalCleanup]
     public void Cleanup()
@@ -126,7 +155,7 @@ public class HigherOrderCheckpointBenchmarks : HigherOrderBenchmarks
     [Benchmark]
     public Task Differential()
     {
-        Publish(0);
+        ChangeState();
 
         return CheckpointAsync(CheckpointKind.Differential);
     }

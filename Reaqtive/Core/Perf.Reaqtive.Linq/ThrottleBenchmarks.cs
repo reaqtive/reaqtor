@@ -9,7 +9,13 @@
 // as the operator. The duration is an hour, so no timer fires and no event passes: the result is the cost of
 // an event that Throttle drops. Rx uses its default scheduler, and Reaqtive its own scheduler.
 //
-// Times are per event pushed in. Everything is warm: see OperatorChainBenchmarks.
+// Reaqtive cannot cancel work that is already scheduled. The timer of a dropped event does nothing when it is
+// due, but until then it stays in the scheduler's queue. So each Reaqtive iteration starts with a new scheduler
+// and runs once, which also limits the memory. Its result is the average for a queue that grows from almost
+// empty to EventCount timers. Rx removes a cancelled timer, so its benchmark runs many times on one pipeline.
+// Remember this difference when you read the ratio.
+//
+// Times are per event pushed in. Creating and disposing of the pipeline and the scheduler is not measured.
 //
 
 using BenchmarkDotNet.Attributes;
@@ -23,7 +29,8 @@ namespace Perf.Reaqtive.Linq;
 
 public class ThrottleBenchmarks
 {
-    private const int EventCount = 1_000;
+    /// <summary>Enough for a Reaqtive iteration, which is one invocation, to last about 100 ms.</summary>
+    private const int EventCount = 10_000;
 
     private static readonly TimeSpan s_duration = TimeSpan.FromHours(1);
 
@@ -35,7 +42,7 @@ public class ThrottleBenchmarks
     [GlobalSetup(Target = nameof(Rx_Throttle))]
     public void SetupRx() => _pipeline = Pipeline.CreateRx(source => Rx.Throttle(source, s_duration)).Verify(_events, []);
 
-    [GlobalSetup(Target = nameof(Reaqtive_Throttle))]
+    [IterationSetup(Target = nameof(Reaqtive_Throttle))]
     public void SetupReaqtive()
     {
         _physicalScheduler = PhysicalScheduler.Create();
@@ -48,7 +55,11 @@ public class ThrottleBenchmarks
             _scheduler = new LogicalScheduler(_physicalScheduler);
 
             var context = new OperatorContext(new Uri("perf://subscription/throttle"), _scheduler);
-            _pipeline = Pipeline.CreateReaqtive(source => source.Throttle(s_duration), context).Verify(_events, []);
+
+            //
+            // Check with a few events only, because their timers stay in the queue.
+            //
+            _pipeline = Pipeline.CreateReaqtive(source => source.Throttle(s_duration), context).Verify(_events[..100], []);
         }
         catch
         {
@@ -57,12 +68,18 @@ public class ThrottleBenchmarks
         }
     }
 
+    [IterationCleanup(Target = nameof(Reaqtive_Throttle))]
+    public void CleanupReaqtive() => Cleanup();
+
     [GlobalCleanup]
     public void Cleanup()
     {
         _pipeline?.Dispose();
+        _pipeline = null;
         _scheduler?.Dispose();
+        _scheduler = null;
         _physicalScheduler?.Dispose();
+        _physicalScheduler = null;
     }
 
     [BenchmarkCategory("Throttle"), Benchmark(Baseline = true, OperationsPerInvoke = EventCount)]
