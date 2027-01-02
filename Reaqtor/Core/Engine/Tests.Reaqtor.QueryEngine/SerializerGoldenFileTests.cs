@@ -107,6 +107,7 @@ public class SerializerGoldenFileTests
             ("Dictionary<string, object>", Expression.Constant(new Dictionary<string, object> { ["a"] = 1, ["b"] = 1.0, ["c"] = "x", ["d"] = new[] { 1 } })),
             ("entity with expression", Expression.Constant(new EntityWithExpression { Value = x => x + 1 })),
             ("quoted subscribable", Expression.Constant(new QuotedSubscribable<int>(Subscribable.Empty<int>(), ((Expression<Func<ISubscribable<int>>>)(() => Subscribable.Empty<int>())).Body), typeof(ISubscribable<int>))),
+            ("nested expression non-ASCII", Expression.Constant(Expression.Constant("h\u00E9llo \u0001 \u00A0 \U0001F600"), typeof(Expression))),
         })
         {
             yield return Create("constant " + name, value);
