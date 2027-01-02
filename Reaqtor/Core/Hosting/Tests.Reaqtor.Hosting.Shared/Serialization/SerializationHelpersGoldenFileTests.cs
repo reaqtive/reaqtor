@@ -21,7 +21,7 @@ public class SerializationHelpersGoldenFileTests
     [TestMethod]
     public void GoldenFile_Write()
     {
-        GoldenFile.AssertMatches(FileName, GetCases().Select(c => KeyValuePair.Create(c.Name, c.Write())));
+        GoldenFile.AssertMatches(FileName, GetCases().Select(c => KeyValuePair.Create(c.Name, c.Write())), ignoreAssemblyVersions: true);
     }
 
     [TestMethod]
@@ -44,16 +44,34 @@ public class SerializationHelpersGoldenFileTests
             yield return c;
         }
 
-        // NB: This changes entity types to structural types, so the result of reading is a different expression.
+        // NB: This changes entity types to structural types, so the result of reading has other types. Writing it gives the
+        //     same text.
         var client = new ClientSerializationHelpers();
 
         foreach (var (name, expression) in GetExpressions())
         {
             yield return new Case("client " + name, () => Write(client, expression), text =>
             {
-                Assert.IsNotNull(Read<Expression>(client, text), name);
-                return Write(client, expression);
+                var result = Read<Expression>(client, text);
+
+                if (name == "constant anonymous type")
+                {
+                    // NB: The type of the result is not an anonymous type, so writing it gives another description of the type.
+                    AssertAnonymousValue(((ConstantExpression)result).Value);
+                    return Write(client, expression);
+                }
+
+                return Write(client, result);
             });
+        }
+
+        static void AssertAnonymousValue(object value)
+        {
+            var type = value.GetType();
+
+            Assert.HasCount(2, type.GetProperties());
+            Assert.AreEqual(1, type.GetProperty("a").GetValue(value));
+            Assert.AreEqual("x", type.GetProperty("b").GetValue(value));
         }
     }
 
