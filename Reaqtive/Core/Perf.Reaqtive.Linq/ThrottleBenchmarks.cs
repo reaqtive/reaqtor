@@ -29,8 +29,10 @@ namespace Perf.Reaqtive.Linq;
 
 public class ThrottleBenchmarks
 {
-    /// <summary>Enough for a Reaqtive iteration, which is one invocation, to last about 100 ms.</summary>
-    private const int EventCount = 10_000;
+    /// <summary>
+    /// A Reaqtive iteration is one invocation, and BenchmarkDotNet recommends at least 100 ms for an iteration.
+    /// </summary>
+    private const int EventCount = 50_000;
 
     private static readonly TimeSpan s_duration = TimeSpan.FromHours(1);
 
