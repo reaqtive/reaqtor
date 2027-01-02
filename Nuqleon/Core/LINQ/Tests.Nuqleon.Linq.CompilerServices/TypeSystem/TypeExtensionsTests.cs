@@ -13,6 +13,7 @@ using System.Linq.CompilerServices;
 using System.Linq.CompilerServices.TypeSystem;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Reflection.Emit;
 
 using Tests.VisualBasic;
 
@@ -217,6 +218,124 @@ public class TypeExtensionsTests
         })
         {
             Assert.AreEqual(t.Input.FindGenericType(t.TypeDefinition), t.Result);
+        }
+    }
+
+    [TestMethod]
+    public void FindGenericType_ManyMatches_FirstInSearchOrder()
+    {
+        foreach (var t in new FindGenericTypeTriples
+        {
+            { typeof(InheritedThenDeclared), typeof(IMatch<>), typeof(IMatch<double>) },
+            { typeof(DeclaredThenInherited), typeof(IMatch<>), typeof(IMatch<int>) },
+            { typeof(FromBaseThenInherited), typeof(IMatch<>), typeof(IMatch<int>) },
+            { typeof(IMatchTwice), typeof(IMatch<>), typeof(IMatch<int>) },
+            { typeof(CovariantTwice), typeof(ICovariant<>), typeof(ICovariant<string>) },
+        })
+        {
+            Assert.AreEqual(t.Result, t.Input.FindGenericType(t.TypeDefinition));
+        }
+    }
+
+    [TestMethod]
+    public void FindGenericType_WithoutMatches_GetsInterfacesOnce()
+    {
+        // NB: The numeric types have dozens of interfaces that inherit from each other.
+        foreach (var type in new[] { typeof(int), typeof(double) })
+        {
+            var counter = new Counter();
+
+            Assert.IsNull(new CountingType(type, counter).FindGenericType(typeof(IEnumerable<>)));
+            Assert.AreEqual(1, counter.Count, type.Name);
+        }
+    }
+
+    [TestMethod]
+    public void FindGenericType_TypeBuilder()
+    {
+        var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("FindGenericType"), AssemblyBuilderAccess.Run).DefineDynamicModule("FindGenericType");
+
+        // NB: Until the type is created, GetInterfaces only returns the interfaces that are declared on the type itself.
+        var inheritedFromBase = module.DefineType("InheritedFromBase", TypeAttributes.Public, typeof(List<int>));
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedFromBase.FindGenericType(typeof(IEnumerable<>)));
+        Assert.IsNull(inheritedFromBase.FindGenericType(typeof(IObservable<>)));
+
+        var inheritedFromInterface = module.DefineType("InheritedFromInterface", TypeAttributes.Public, typeof(object), [typeof(IList<int>)]);
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedFromInterface.FindGenericType(typeof(IEnumerable<>)));
+
+        var inheritedThenDeclared = module.DefineType("InheritedThenDeclared", TypeAttributes.Public, typeof(object), [typeof(IList<int>), typeof(IEnumerable<string>)]);
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedThenDeclared.FindGenericType(typeof(IEnumerable<>)));
+    }
+
+    [TestMethod]
+    public void FindGenericType_TypeBuilder_Wrapped()
+    {
+        var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("FindGenericType"), AssemblyBuilderAccess.Run).DefineDynamicModule("FindGenericType");
+
+        // NB: A wrapper is not a TypeBuilder itself, but it forwards the incomplete result of GetInterfaces.
+        var inheritedFromBase = new TypeDelegator(module.DefineType("InheritedFromBase", TypeAttributes.Public, typeof(List<int>)));
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedFromBase.FindGenericType(typeof(IEnumerable<>)));
+        Assert.AreEqual(typeof(IEnumerable<int>), new TypeDelegator(inheritedFromBase).FindGenericType(typeof(IEnumerable<>)));
+        Assert.IsNull(inheritedFromBase.FindGenericType(typeof(IObservable<>)));
+
+        var inheritedFromInterface = new TypeDelegator(module.DefineType("InheritedFromInterface", TypeAttributes.Public, typeof(object), [typeof(IList<int>)]));
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedFromInterface.FindGenericType(typeof(IEnumerable<>)));
+
+        var inheritedThenDeclared = new TypeDelegator(module.DefineType("InheritedThenDeclared", TypeAttributes.Public, typeof(object), [typeof(IList<int>), typeof(IEnumerable<string>)]));
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedThenDeclared.FindGenericType(typeof(IEnumerable<>)));
+    }
+
+    [TestMethod]
+    public void FindGenericType_TypeBuilder_Enum()
+    {
+        var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("FindGenericType"), AssemblyBuilderAccess.Run).DefineDynamicModule("FindGenericType");
+
+        // NB: UnderlyingSystemType throws for an enum that does not have an underlying type yet.
+        var type = module.DefineType("EnumWithoutUnderlyingType", TypeAttributes.Public | TypeAttributes.Sealed, typeof(Enum));
+        Assert.ThrowsExactly<InvalidOperationException>(() => type.UnderlyingSystemType);
+
+        Assert.IsNull(type.FindGenericType(typeof(IEnumerable<>)));
+        Assert.IsNull(new TypeDelegator(type).FindGenericType(typeof(IEnumerable<>)));
+    }
+
+    private interface IMatch<T> { }
+
+    private interface IInheritsMatch : IMatch<double> { }
+
+    private interface IMatchTwice : IMatch<int>, IMatch<long> { }
+
+    private interface ICovariant<out T> { }
+
+    private class InheritedThenDeclared : IInheritsMatch, IMatch<int> { }
+
+    private class DeclaredThenInherited : IMatch<int>, IInheritsMatch { }
+
+    private class MatchBase : IMatch<int> { }
+
+    private class FromBaseThenInherited : MatchBase, IInheritsMatch { }
+
+    private class CovariantTwice : ICovariant<string>, ICovariant<object> { }
+
+    private sealed class Counter
+    {
+        public int Count;
+    }
+
+    /// <summary>
+    /// Forwards to another type, and counts how often the interfaces of that type and of its interfaces are requested.
+    /// </summary>
+    private sealed class CountingType(Type type, Counter counter) : TypeDelegator(type)
+    {
+        public override bool IsGenericType => typeImpl.IsGenericType;
+
+        public override Type BaseType => typeImpl.BaseType;
+
+        public override Type GetGenericTypeDefinition() => typeImpl.GetGenericTypeDefinition();
+
+        public override Type[] GetInterfaces()
+        {
+            counter.Count++;
+            return Array.ConvertAll(typeImpl.GetInterfaces(), t => (Type)new CountingType(t, counter));
         }
     }
 

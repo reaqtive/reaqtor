@@ -13,6 +13,7 @@ using System.Globalization;
 using System.Linq.CompilerServices;
 using System.Linq.CompilerServices.TypeSystem;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 
 namespace System;
@@ -585,19 +586,80 @@ public static class TypeExtensions
 
             if (definition.IsInterface)
             {
+                //
+                // NB: GetInterfaces includes inherited interfaces, so one pass finds every match. Searching each
+                //     interface again is very slow for the numeric types, whose interfaces are deeply nested. The
+                //     order of the search only matters if there is more than one match.
+                //
                 var interfaces = type.GetInterfaces();
-                for (int i = 0; i < interfaces.Length; i++)
+
+                //
+                // NB: This does not hold for a type that is still being built. It only returns the interfaces that are
+                //     declared on the type itself, so search those interfaces and the base type as well.
+                //     A wrapper, such as a TypeDelegator, is not a TypeBuilder itself, but forwards the same incomplete
+                //     result. Enums are excluded, because UnderlyingSystemType throws if the underlying type is not
+                //     defined yet, and they do not inherit any generic interfaces.
+                //
+                if (type is TypeBuilder || (!type.IsEnum && type.UnderlyingSystemType is TypeBuilder))
                 {
-                    Type interfaceType = interfaces[i];
-                    Type result = FindGenericTypeImpl(interfaceType, definition);
+                    var result = FindGenericInterfaceDepthFirst(interfaces, definition, []);
                     if (result != null)
                     {
                         return result;
                     }
+
+                    type = type.BaseType;
+                    continue;
                 }
+
+                var match = default(Type);
+
+                for (int i = 0; i < interfaces.Length; i++)
+                {
+                    Type interfaceType = interfaces[i];
+                    if (interfaceType.IsGenericType && interfaceType.GetGenericTypeDefinition() == definition)
+                    {
+                        if (match != null)
+                        {
+                            return FindGenericInterfaceDepthFirst(interfaces, definition, []);
+                        }
+
+                        match = interfaceType;
+                    }
+                }
+
+                return match;
             }
 
             type = type.BaseType;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Finds the first interface built from the specified definition, where each interface is followed by the interfaces it inherits.
+    /// </summary>
+    private static Type FindGenericInterfaceDepthFirst(Type[] interfaces, Type definition, HashSet<Type> visited)
+    {
+        for (int i = 0; i < interfaces.Length; i++)
+        {
+            Type interfaceType = interfaces[i];
+            if (!visited.Add(interfaceType))
+            {
+                continue;
+            }
+
+            if (interfaceType.IsGenericType && interfaceType.GetGenericTypeDefinition() == definition)
+            {
+                return interfaceType;
+            }
+
+            Type result = FindGenericInterfaceDepthFirst(interfaceType.GetInterfaces(), definition, visited);
+            if (result != null)
+            {
+                return result;
+            }
         }
 
         return null;
