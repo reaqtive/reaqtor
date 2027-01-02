@@ -15,22 +15,23 @@ namespace Perf.Reaqtive.Linq;
 /// </remarks>
 internal sealed class Pipeline : IDisposable
 {
+    /// <summary>For operators that do not depend on time.</summary>
+    private static readonly OperatorContext s_context = new(new Uri("perf://subscription/pipeline"), new ImmediateScheduler());
+
     private readonly SimpleSubject<int> _source = new();
     private readonly CountingObserver _observer = new();
     private readonly IDisposable _subscription;
 
     private Pipeline(Func<SimpleSubject<int>, CountingObserver, IDisposable> subscribe) => _subscription = subscribe(_source, _observer);
 
-    public static Pipeline CreateReaqtive(Func<ISubscribable<int>, ISubscribable<int>> query) => new((source, observer) =>
+    public static Pipeline CreateReaqtive(Func<ISubscribable<int>, ISubscribable<int>> query, IOperatorContext context = null) => new((source, observer) =>
     {
         var subscription = query(source).Subscribe(observer);
 
         //
-        // No events flow until the operators have subscribed to their inputs and have started. The step
-        // in between, SetContext, is left out because Where and Select do not use the context.
+        // No events flow until the operators have subscribed to their inputs and have started.
         //
-        SubscriptionInitializeVisitor.Subscribe(subscription);
-        SubscriptionInitializeVisitor.Start(subscription);
+        SubscriptionInitializeVisitor.Initialize(subscription, context ?? s_context);
 
         return subscription;
     });
