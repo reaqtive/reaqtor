@@ -14,7 +14,8 @@ namespace Nuqleon.DataModel.Serialization.Json;
 /// Converter for values without a static type. Scalars are read as the .NET type that matches the JSON best. Objects
 /// and arrays are read as <see cref="JsonObject"/> and <see cref="JsonArray"/>.
 /// </summary>
-internal sealed class ObjectConverter : JsonConverter<object>
+/// <param name="parseDates">If true, a string that looks like a date with a time is read as a <see cref="DateTime"/>.</param>
+internal sealed class ObjectConverter(bool parseDates) : JsonConverter<object>
 {
     public override object Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -29,7 +30,7 @@ internal sealed class ObjectConverter : JsonConverter<object>
             case JsonTokenType.String:
                 // NB: The shortest text with a date and a time has 19 characters. Text with only a date stays a string.
                 var text = reader.GetString();
-                return text.Length >= 19 && text[10] == 'T' && reader.TryGetDateTime(out var date) ? date : text;
+                return parseDates && text.Length >= 19 && text[10] == 'T' && reader.TryGetDateTime(out var date) ? date : text;
 
             case JsonTokenType.Number:
                 if (reader.TryGetInt64(out var integer))

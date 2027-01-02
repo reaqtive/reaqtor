@@ -32,12 +32,12 @@ internal sealed class MappingContractModifier(bool includePrivate)
         {
             case JsonTypeInfoKind.Enumerable:
                 ThrowIfJsonToken(type);
-                ThrowIfMappingAttributesAreFound(type);
+                ThrowIfMappingAttributesAreFound(type, includePrivate);
                 break;
 
             case JsonTypeInfoKind.Dictionary:
                 ThrowIfJsonToken(type);
-                ThrowIfMappingAttributesAreFound(type);
+                ThrowIfMappingAttributesAreFound(type, includePrivate);
                 CheckDictionary(type);
                 break;
 
@@ -50,9 +50,11 @@ internal sealed class MappingContractModifier(bool includePrivate)
     /// <summary>
     /// Throws if the specified type has members with a mapping attribute.
     /// </summary>
-    public static void ThrowIfMappingAttributesAreFound(Type type)
+    /// <param name="type">The type to check.</param>
+    /// <param name="includePrivate">If true, private members are checked as well.</param>
+    public static void ThrowIfMappingAttributesAreFound(Type type, bool includePrivate)
     {
-        if (type.GetFields(PublicMembers).Concat<MemberInfo>(type.GetProperties(PublicMembers)).Any(m => GetMapping(m) != null))
+        if (GetMembers(type, includePrivate).Any(m => GetMapping(m) != null))
         {
             throw NotSupported("Type '{0}' is  not allowed to have mapping properties.", type);
         }
@@ -98,7 +100,7 @@ internal sealed class MappingContractModifier(bool includePrivate)
 
         if (type.InheritanceChain().Any(t => t.IsTuple()))
         {
-            ThrowIfMappingAttributesAreFound(type);
+            ThrowIfMappingAttributesAreFound(type, includePrivate);
             return;
         }
 
@@ -107,7 +109,7 @@ internal sealed class MappingContractModifier(bool includePrivate)
 
         var names = new HashSet<string>();
 
-        foreach (var member in GetMembers(type))
+        foreach (var member in GetMembers(type, includePrivate))
         {
             var mapping = GetMapping(member);
 
@@ -149,14 +151,16 @@ internal sealed class MappingContractModifier(bool includePrivate)
 
     /// <summary>
     /// Gets the members of the specified type in the order in which they are written: fields before properties, and
-    /// members of a type before those of its base type.
+    /// members of a type before those of its base type. Indexers are left out.
     /// </summary>
-    private IEnumerable<MemberInfo> GetMembers(Type type)
+    private static IEnumerable<MemberInfo> GetMembers(Type type, bool includePrivate)
     {
         var flags = includePrivate ? PublicMembers | BindingFlags.NonPublic : PublicMembers;
 
         return GetAll(t => t.GetFields(flags), t => t.GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Where(f => f.IsPrivate))
-            .Concat(GetAll(t => t.GetProperties(flags), t => t.GetProperties(BindingFlags.Instance | BindingFlags.NonPublic).Where(p => (p.GetMethod ?? p.SetMethod).IsPrivate)));
+            .Concat(GetAll(t => GetProperties(t, flags), t => GetProperties(t, BindingFlags.Instance | BindingFlags.NonPublic).Where(p => (p.GetMethod ?? p.SetMethod).IsPrivate)));
+
+        static IEnumerable<PropertyInfo> GetProperties(Type type, BindingFlags flags) => type.GetProperties(flags).Where(p => p.GetIndexParameters().Length == 0);
 
         IEnumerable<MemberInfo> GetAll(Func<Type, IEnumerable<MemberInfo>> getMembers, Func<Type, IEnumerable<MemberInfo>> getPrivateMembers)
         {

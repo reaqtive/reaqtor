@@ -20,7 +20,7 @@ internal sealed class ConstructedCollectionConverterFactory : JsonConverterFacto
 
     public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
     {
-        MappingContractModifier.ThrowIfMappingAttributesAreFound(typeToConvert);
+        MappingContractModifier.ThrowIfMappingAttributesAreFound(typeToConvert, SystemTextJsonSerializer.IncludesPrivate(options));
 
         _ = TryGetConstructor(typeToConvert, out var constructor, out var interfaceType, out var bufferType);
 
