@@ -114,6 +114,12 @@ internal sealed class TransactionLogManager : IDisposable
                 _activeCount = long.Parse(tx[ActiveCountKey], CultureInfo.InvariantCulture);
                 _heldCount = long.Parse(tx[HeldCountKey], CultureInfo.InvariantCulture);
                 _latest = long.Parse(tx[LatestKey], CultureInfo.InvariantCulture);
+
+                //
+                // NB: Earlier versions could store a held count that is less than the active count, if a cleanup finished during the
+                //     next snapshot. The active logs are still in the store, so include all of them in the replay.
+                //
+                _heldCount = Math.Max(_heldCount, _activeCount);
             }
         }
 
@@ -164,39 +170,62 @@ internal sealed class TransactionLogManager : IDisposable
     /// <returns>Task completing after the snapshot succeeds (merely updating some metadata), and returning a cleanup object.</returns>
     public async Task<SnapshotCleanup> SnapshotAsync()
     {
-        AssertInvariants();
-
-        using (var t = _keyValueStore.CreateTransaction())
+        //
+        // NB: A cleanup started by the previous checkpoint can still be running. It writes a held count that it computed earlier, so
+        //     without the lock it could overwrite the count written here, and a later recovery would skip logs that are still active.
+        //
+        using (await _lock.EnterAsync().ConfigureAwait(false))
         {
-            var tx = _metadataTable.Enter(t);
-            if (tx.Contains(LatestKey))
+            AssertInvariants();
+
+            using (var t = _keyValueStore.CreateTransaction())
             {
-                tx.Update(LatestKey, (_latest + 1).ToString(CultureInfo.InvariantCulture));
-                tx.Update(ActiveCountKey, (_activeCount + 1).ToString(CultureInfo.InvariantCulture));
-                tx.Update(HeldCountKey, (_heldCount + 1).ToString(CultureInfo.InvariantCulture));
-            }
-            else
-            {
-                tx.Add(LatestKey, "1");
-                tx.Add(ActiveCountKey, "1");
-                tx.Add(HeldCountKey, "1");
+                var tx = _metadataTable.Enter(t);
+                if (tx.Contains(LatestKey))
+                {
+                    tx.Update(LatestKey, (_latest + 1).ToString(CultureInfo.InvariantCulture));
+                    tx.Update(ActiveCountKey, (_activeCount + 1).ToString(CultureInfo.InvariantCulture));
+                    tx.Update(HeldCountKey, (_heldCount + 1).ToString(CultureInfo.InvariantCulture));
+                }
+                else
+                {
+                    tx.Add(LatestKey, "1");
+                    tx.Add(ActiveCountKey, "1");
+                    tx.Add(HeldCountKey, "1");
+                }
+
+                await t.CommitAsync().ConfigureAwait(false);
             }
 
-            await t.CommitAsync().ConfigureAwait(false);
+            _latest++;
+            _activeCount++;
+            _heldCount++;
+
+            _transactionLog = new TransactionLog(_keyValueStore, _policy, _latest);
+            _versionedLogs.Enqueue(_transactionLog);
+
+            Tracing.Transaction_Log_Snapshot(null, _engineId, _latest, _activeCount, _heldCount);
+
+            AssertInvariants();
         }
 
-        _latest++;
-        _activeCount++;
-        _heldCount++;
-
-        _transactionLog = new TransactionLog(_keyValueStore, _policy, _latest);
-        _versionedLogs.Enqueue(_transactionLog);
-
-        Tracing.Transaction_Log_Snapshot(null, _engineId, _latest, _activeCount, _heldCount);
-
-        AssertInvariants();
-
         return new SnapshotCleanup(this);
+    }
+
+    /// <summary>
+    /// Waits for a cleanup that was started by an earlier checkpoint, if it is still running.
+    /// </summary>
+    /// <param name="token">Token to stop waiting. This does not stop the cleanup.</param>
+    /// <returns>Task completing when no cleanup is running, whether it succeeded or failed.</returns>
+    /// <remarks>
+    /// <see cref="SnapshotAsync"/> has to wait for the cleanup too, but it runs while the engine is paused. Calling this method before
+    /// pausing keeps the pause short.
+    /// </remarks>
+    public async Task WaitForCleanupAsync(CancellationToken token)
+    {
+        using (await _lock.EnterAsync(token).ConfigureAwait(false))
+        {
+        }
     }
 
     /// <summary>

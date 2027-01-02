@@ -10,9 +10,14 @@ internal sealed class AsyncLock : IDisposable
 
     public AsyncLock() => _lock = new SemaphoreSlim(1);
 
-    public async Task<Releaser> EnterAsync()
+    /// <summary>
+    /// Waits until the lock is available, and takes it.
+    /// </summary>
+    /// <param name="token">Token to stop waiting. A canceled waiter leaves the queue and never takes the lock.</param>
+    /// <returns>Task with the object to dispose in order to release the lock.</returns>
+    public async Task<Releaser> EnterAsync(CancellationToken token = default)
     {
-        await _lock.WaitAsync().ConfigureAwait(false);
+        await _lock.WaitAsync(token).ConfigureAwait(false);
         return new Releaser(this);
     }
 
