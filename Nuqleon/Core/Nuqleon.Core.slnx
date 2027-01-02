@@ -20,6 +20,9 @@
     <Project Path="BCL/Tests.Nuqleon.Time/Tests.Nuqleon.Time.csproj" />
   </Folder>
   <Folder Name="/DataModel/" />
+  <Folder Name="/DataModel/perf/">
+    <Project Path="DataModel/Perf.Nuqleon.DataModel/Perf.Nuqleon.DataModel.csproj" />
+  </Folder>
   <Folder Name="/DataModel/src/">
     <Project Path="DataModel/Nuqleon.DataModel.CompilerServices/Nuqleon.DataModel.CompilerServices.csproj" />
     <Project Path="DataModel/Nuqleon.DataModel.Serialization.Binary/Nuqleon.DataModel.Serialization.Binary.csproj" />
@@ -47,6 +50,9 @@
     <Project Path="JSON/Tests.Nuqleon.Json/Tests.Nuqleon.Json.csproj" />
   </Folder>
   <Folder Name="/LINQ/" />
+  <Folder Name="/LINQ/perf/">
+    <Project Path="LINQ/Perf.Nuqleon.Linq/Perf.Nuqleon.Linq.csproj" />
+  </Folder>
   <Folder Name="/LINQ/src/">
     <Project Path="LINQ/Nuqleon.Linq.CompilerServices.Optimizers/Nuqleon.Linq.CompilerServices.Optimizers.csproj" />
     <Project Path="LINQ/Nuqleon.Linq.CompilerServices/Nuqleon.Linq.CompilerServices.csproj" />

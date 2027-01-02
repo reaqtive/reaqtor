@@ -1,0 +1,10 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Nuqleon.DataModel\Nuqleon.DataModel.csproj" />
+    <ProjectReference Include="..\Nuqleon.DataModel.Serialization.Binary\Nuqleon.DataModel.Serialization.Binary.csproj" />
+    <ProjectReference Include="..\Nuqleon.DataModel.Serialization.Json\Nuqleon.DataModel.Serialization.Json.csproj" />
+  </ItemGroup>
+</Project>

@@ -13,6 +13,9 @@
     <Project Path="../LINQ/Nuqleon.Linq.Expressions.Bonsai.Serialization/Nuqleon.Linq.Expressions.Bonsai.Serialization.csproj" />
     <Project Path="../LINQ/Nuqleon.Linq.Expressions.Bonsai/Nuqleon.Linq.Expressions.Bonsai.csproj" />
   </Folder>
+  <Folder Name="/perf/">
+    <Project Path="Perf.Nuqleon.DataModel/Perf.Nuqleon.DataModel.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="Nuqleon.DataModel.CompilerServices/Nuqleon.DataModel.CompilerServices.csproj" />
     <Project Path="Nuqleon.DataModel.Serialization.Binary/Nuqleon.DataModel.Serialization.Binary.csproj" />

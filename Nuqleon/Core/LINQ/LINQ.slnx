@@ -8,6 +8,9 @@
   <Folder Name="/deps/JSON/">
     <Project Path="../JSON/Nuqleon.Json/Nuqleon.Json.csproj" />
   </Folder>
+  <Folder Name="/perf/">
+    <Project Path="Perf.Nuqleon.Linq/Perf.Nuqleon.Linq.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="Nuqleon.Linq.CompilerServices.Optimizers/Nuqleon.Linq.CompilerServices.Optimizers.csproj" />
     <Project Path="Nuqleon.Linq.CompilerServices/Nuqleon.Linq.CompilerServices.csproj" />
