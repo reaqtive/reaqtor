@@ -63,6 +63,11 @@ public class CheckpointBenchmarks
             }
 
             await CheckAsync(CheckpointKind.Full, percentage: 0, definitions: Subscriptions, states: Subscriptions).ConfigureAwait(false);
+
+            //
+            // The checks use stores of their own. Start with a complete checkpoint for the differential benchmarks to update.
+            //
+            await Full().ConfigureAwait(false);
         }
         catch
         {
