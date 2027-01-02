@@ -267,6 +267,37 @@ public class TypeExtensionsTests
         Assert.AreEqual(typeof(IEnumerable<int>), inheritedThenDeclared.FindGenericType(typeof(IEnumerable<>)));
     }
 
+    [TestMethod]
+    public void FindGenericType_TypeBuilder_Wrapped()
+    {
+        var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("FindGenericType"), AssemblyBuilderAccess.Run).DefineDynamicModule("FindGenericType");
+
+        // NB: A wrapper is not a TypeBuilder itself, but it forwards the incomplete result of GetInterfaces.
+        var inheritedFromBase = new TypeDelegator(module.DefineType("InheritedFromBase", TypeAttributes.Public, typeof(List<int>)));
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedFromBase.FindGenericType(typeof(IEnumerable<>)));
+        Assert.AreEqual(typeof(IEnumerable<int>), new TypeDelegator(inheritedFromBase).FindGenericType(typeof(IEnumerable<>)));
+        Assert.IsNull(inheritedFromBase.FindGenericType(typeof(IObservable<>)));
+
+        var inheritedFromInterface = new TypeDelegator(module.DefineType("InheritedFromInterface", TypeAttributes.Public, typeof(object), [typeof(IList<int>)]));
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedFromInterface.FindGenericType(typeof(IEnumerable<>)));
+
+        var inheritedThenDeclared = new TypeDelegator(module.DefineType("InheritedThenDeclared", TypeAttributes.Public, typeof(object), [typeof(IList<int>), typeof(IEnumerable<string>)]));
+        Assert.AreEqual(typeof(IEnumerable<int>), inheritedThenDeclared.FindGenericType(typeof(IEnumerable<>)));
+    }
+
+    [TestMethod]
+    public void FindGenericType_TypeBuilder_Enum()
+    {
+        var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("FindGenericType"), AssemblyBuilderAccess.Run).DefineDynamicModule("FindGenericType");
+
+        // NB: UnderlyingSystemType throws for an enum that does not have an underlying type yet.
+        var type = module.DefineType("EnumWithoutUnderlyingType", TypeAttributes.Public | TypeAttributes.Sealed, typeof(Enum));
+        Assert.ThrowsExactly<InvalidOperationException>(() => type.UnderlyingSystemType);
+
+        Assert.IsNull(type.FindGenericType(typeof(IEnumerable<>)));
+        Assert.IsNull(new TypeDelegator(type).FindGenericType(typeof(IEnumerable<>)));
+    }
+
     private interface IMatch<T> { }
 
     private interface IInheritsMatch : IMatch<double> { }

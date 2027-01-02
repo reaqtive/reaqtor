@@ -596,8 +596,11 @@ public static class TypeExtensions
                 //
                 // NB: This does not hold for a type that is still being built. It only returns the interfaces that are
                 //     declared on the type itself, so search those interfaces and the base type as well.
+                //     A wrapper, such as a TypeDelegator, is not a TypeBuilder itself, but forwards the same incomplete
+                //     result. Enums are excluded, because UnderlyingSystemType throws if the underlying type is not
+                //     defined yet, and they do not inherit any generic interfaces.
                 //
-                if (type is TypeBuilder)
+                if (type is TypeBuilder || (!type.IsEnum && type.UnderlyingSystemType is TypeBuilder))
                 {
                     var result = FindGenericInterfaceDepthFirst(interfaces, definition, []);
                     if (result != null)
