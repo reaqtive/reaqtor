@@ -70,6 +70,7 @@ The library no longer depends on the `Newtonsoft.Json` package. If your project 
 The behavior is different in these cases:
 
 - Objects and arrays without a static type are read as `JsonObject` and `JsonArray`, rather than `JObject` and `JArray`. Writing a `JObject` or `JArray` throws `NotSupportedException`.
+- `DeserializeFrom` with a `Utf8JsonReader` keeps a string that looks like a date as a string if there is no static type. The removed overload with a `JsonReader` turned it into a `DateTime` by default. Reading from a stream or a `TextReader` still does.
 - Reading is strict. Comments, trailing commas, numbers and enum names in strings, and data after the value are errors. Property names are case-sensitive.
 - If a member is declared as a class and holds an instance of a derived class, only the members of the declared class are written. A `DataConverter` for the derived class is not used either.
 - Objects nested more than 64 levels deep can't be written. Older versions wrote them, but could not read them.
